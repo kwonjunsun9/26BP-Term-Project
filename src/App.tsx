@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   BookOpen, ChevronDown, CloudSun, LocateFixed,
   LockKeyhole, Newspaper, Shirt, Sun,
@@ -51,7 +51,7 @@ export default function App() {
     window.scrollTo(0, 0)
   }, [page])
 
-  function requestCurrentLocation() {
+  const requestCurrentLocation = useCallback((focusRegionOnError = true) => {
     const request = ++locationRequest.current
     setLocating(true)
     setLocationError('')
@@ -60,7 +60,8 @@ export default function App() {
       if (request !== locationRequest.current) return
       setLocating(false)
       setLocationError(message)
-      regionSelect.current?.focus({ preventScroll: true })
+      setLocation((previous) => previous?.kind === 'current' ? null : previous)
+      if (focusRegionOnError) regionSelect.current?.focus({ preventScroll: true })
     }
 
     if (!navigator.geolocation) {
@@ -75,14 +76,29 @@ export default function App() {
       const district = await findAdministrativeDistrict(latitude, longitude).catch(() => undefined)
       if (request !== locationRequest.current) return
       if (!district) {
-        showRegionFallback('구·동 이름을 찾지 못했어요. 지역을 선택해 주세요.')
+        showRegionFallback('행정구역 이름을 찾지 못했어요. 지역을 선택해 주세요.')
         return
       }
 
       setLocation({ kind: 'current', district, latitude, longitude })
       setLocating(false)
     }, () => showRegionFallback(), { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 })
-  }
+  }, [])
+
+  useEffect(() => {
+    if (page !== 'weather' || locationRequest.current !== 0) return
+    let active = true
+
+    async function locateIfAllowed() {
+      const permission = await navigator.permissions?.query({ name: 'geolocation' }).catch(() => undefined)
+      if (active && locationRequest.current === 0 && permission?.state === 'granted') {
+        requestCurrentLocation(false)
+      }
+    }
+
+    void locateIfAllowed()
+    return () => { active = false }
+  }, [page, requestCurrentLocation])
 
   function chooseRegion(region: string) {
     locationRequest.current += 1
@@ -124,7 +140,7 @@ export default function App() {
                   aria-label="현재 위치 확인"
                   title="현재 위치 확인"
                   aria-busy={locating}
-                  onClick={requestCurrentLocation}
+                  onClick={() => requestCurrentLocation()}
                   disabled={locating}
                 >
                   <LocateFixed size={22} aria-hidden="true" />
@@ -137,9 +153,13 @@ export default function App() {
                   aria-label="지역 선택"
                   aria-describedby={locationError ? 'location-status' : undefined}
                   value={location?.kind === 'region' ? location.region : ''}
-                  onChange={(event) => chooseRegion(event.target.value)}
+                  onChange={(event) => {
+                    if (event.target.value === 'current') requestCurrentLocation()
+                    else chooseRegion(event.target.value)
+                  }}
                 >
-                  <option value="" disabled>지역 선택</option>
+                  <option value="" hidden disabled>현재 위치</option>
+                  <option value="current" disabled={locating}>현재 위치</option>
                   {regions.map((region) => <option key={region}>{region}</option>)}
                 </select>
                 <ChevronDown size={16} aria-hidden="true" />

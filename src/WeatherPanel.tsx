@@ -239,7 +239,7 @@ function WeeklyForecast({ currentTime }: { currentTime: Date }) {
     return (
       <li className="weekly-forecast-day" key={dateKey}>
         <div className="weekly-day-date">
-          <h3>{label}</h3>
+          <h3 data-weekday={label}>{label}</h3>
           <time dateTime={dateKey}>{dateKey.slice(5).replace('-', '.')}</time>
         </div>
         <div className="weekly-day-periods">
@@ -307,6 +307,7 @@ export default function WeatherPanel() {
   const [sunrise, sunset] = sampleSunEvents
   const isDaylight = currentClock >= sunrise.time && currentClock < sunset.time
   const currentSky = sampleWeather.sky === 'sunny' && !isDaylight ? 'clearNight' : sampleWeather.sky
+  const currentWeatherLabel = currentSky === 'sunny' || currentSky === 'clearNight' ? '맑음' : weatherIcons[currentSky].label
   const forecast = [
     ...sampleHourlyWeather.slice(currentHour),
     ...sampleHourlyWeather.slice(0, currentHour),
@@ -343,7 +344,7 @@ export default function WeatherPanel() {
             <strong>{sampleWeather.temperature}<span>°</span></strong>
           </div>
           <p className="weather-details">
-            <strong>{weatherIcons[currentSky].label}</strong>
+            <strong>{currentWeatherLabel}</strong>
             <span className="weather-rain-chance">
               <Umbrella size={16} strokeWidth={1.75} role="img" aria-label="강수 확률" />
               {sampleWeather.rainChance}%

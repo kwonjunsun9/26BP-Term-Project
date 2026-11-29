@@ -498,6 +498,8 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
 .weekly-forecast-featured .weekly-day-date { text-align: start; }
 .weekly-forecast-featured .weekly-day-temperatures { text-align: end; }
 .weekly-day-date h3 { font-size: 1rem; }
+.weekly-day-date h3[data-weekday='토'] { color: var(--accent); }
+.weekly-day-date h3[data-weekday='일'] { color: #a23339; }
 .weekly-day-date time, .weekly-day-period > span, .weekly-day-temperatures > span { color: var(--muted); font-size: .8rem; }
 .weekly-day-periods { display: flex; justify-content: center; gap: clamp(.4rem, 2vw, 1rem); }
 .weekly-day-period { display: grid; justify-items: center; }
