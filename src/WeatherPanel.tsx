@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Info, Navigation2, Umbrella, X } from 'lucide-react'
 import { sampleHourlyWeather, sampleSunEvents, sampleWeather, sampleWeeklyWeather } from './sampleData'
+import type { WeatherSky } from './sampleData'
+import WeatherScene from './WeatherScene'
 
-const sunColor = '#c98218'
+const sunColor = 'var(--weather-sun-icon, #c98218)'
 const sunShape = (
   <>
     <circle r={7.4} fill={sunColor} />
@@ -24,7 +26,7 @@ const weatherIcons = {
     label: '밤 맑음',
     shape: (
       <>
-        <path fill="#416a9f" d="M27 6C17 4 7.5 11.2 7.5 21.7C7.5 30.3 14.4 36.7 22.8 36.7C29.7 36.7 35.3 32.4 37.3 26.3C33.6 27.6 29.1 26.7 26 23.9C20.7 19.1 20.4 12 27 6Z" />
+        <path fill="var(--weather-moon-icon, #416a9f)" d="M27 6C17 4 7.5 11.2 7.5 21.7C7.5 30.3 14.4 36.7 22.8 36.7C29.7 36.7 35.3 32.4 37.3 26.3C33.6 27.6 29.1 26.7 26 23.9C20.7 19.1 20.4 12 27 6Z" />
         <path fill={sunColor} d="M33 6Q33.7 11.4 38 12Q33.7 12.6 33 18Q32.3 12.6 28 12Q32.3 11.4 33 6Z" />
       </>
     ),
@@ -34,16 +36,20 @@ const weatherIcons = {
     shape: (
       <>
         <g transform="translate(27.7 16) scale(.78)">{sunShape}</g>
-        <path d={cloudShape} fill="#7994b2" transform="translate(5 15)" />
+        <path d={cloudShape} fill="var(--weather-cloud-icon, #7994b2)" transform="translate(5 15)" />
       </>
     ),
+  },
+  cloudy: {
+    label: '흐림',
+    shape: <path d={cloudShape} fill="var(--weather-cloud-icon, #6684a7)" transform="translate(5.5 8) scale(1.1)" />,
   },
   rain: {
     label: '비',
     shape: (
       <>
-        <path d={cloudShape} fill="#6684a7" transform="translate(7 3)" />
-        <g fill="#317bc2">
+        <path d={cloudShape} fill="var(--weather-cloud-icon, #6684a7)" transform="translate(7 3)" />
+        <g fill="var(--weather-rain-icon, #317bc2)">
           <path d={rainDrop} transform="translate(13.5 28)" />
           <path d={rainDrop} transform="translate(22 29.5)" />
           <path d={rainDrop} transform="translate(30.5 28)" />
@@ -51,9 +57,16 @@ const weatherIcons = {
       </>
     ),
   },
+  snow: {
+    label: '눈',
+    shape: (
+      <path
+        d="M22 6v32M8 14l28 16M8 30l28-16m-18-4 4 4 4-4m-8 24 4-4 4 4"
+        fill="none" stroke="var(--weather-snow-icon, #3c7099)" strokeWidth={2.6} strokeLinecap="round"
+      />
+    ),
+  },
 }
-
-type WeatherSky = keyof typeof weatherIcons
 
 function WeatherIcon({ sky, className, decorative = false }: { sky: WeatherSky; className: string; decorative?: boolean }) {
   const { label, shape } = weatherIcons[sky]
@@ -279,7 +292,8 @@ export default function WeatherPanel() {
   const currentClock = koreanTime.format(currentTime)
   const currentHour = Number(currentClock.slice(0, 2))
   const [sunrise, sunset] = sampleSunEvents
-  const currentSky = currentClock >= sunrise.time && currentClock < sunset.time ? 'sunny' : 'clearNight'
+  const isDaylight = currentClock >= sunrise.time && currentClock < sunset.time
+  const currentSky = sampleWeather.sky === 'sunny' && !isDaylight ? 'clearNight' : sampleWeather.sky
   const forecast = [
     ...sampleHourlyWeather.slice(currentHour),
     ...sampleHourlyWeather.slice(0, currentHour),
@@ -308,14 +322,15 @@ export default function WeatherPanel() {
   return (
     <section className="weather-card" aria-label="오늘 날씨 상세">
       <div className="weather-overview">
-        <div className="weather-summary">
+        <div className="weather-summary" data-sky={currentSky}>
+          <WeatherScene key={currentSky} sky={currentSky} />
           <time className="weather-date" dateTime={isoDate.format(currentTime)}>{koreanDate.format(currentTime)}</time>
           <div className="weather-reading">
             <WeatherIcon sky={currentSky} className="weather-sky-icon" decorative />
             <strong>{sampleWeather.temperature}<span>°</span></strong>
           </div>
           <p className="weather-details">
-            <strong>{sampleWeather.condition}</strong>
+            <strong>{weatherIcons[currentSky].label}</strong>
             <span className="weather-rain-chance">
               <Umbrella size={16} strokeWidth={1.75} role="img" aria-label="강수 확률" />
               {sampleWeather.rainChance}%

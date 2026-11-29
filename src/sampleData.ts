@@ -1,6 +1,8 @@
+export type WeatherSky = 'sunny' | 'clearNight' | 'partlyCloudy' | 'cloudy' | 'rain' | 'snow'
+
 export const sampleWeather = {
   region: '서울',
-  condition: '맑음',
+  sky: 'sunny' as WeatherSky,
   temperature: 12,
   high: 15,
   low: 6,
