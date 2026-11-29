@@ -1,5 +1,7 @@
 export type WeatherSky = 'sunny' | 'clearNight' | 'partlyCloudy' | 'cloudy' | 'rain' | 'snow'
 
+const sampleWindSpeed = 1.8
+
 export const sampleWeather = {
   region: '서울',
   sky: 'sunny' as WeatherSky,
@@ -7,9 +9,10 @@ export const sampleWeather = {
   high: 15,
   low: 6,
   rainChance: 10,
+  windSpeed: sampleWindSpeed,
   details: [
     { label: '체감 온도', value: '11°' },
-    { label: '바람', value: '남동 1.8 m/s' },
+    { label: '바람', value: `남동 ${sampleWindSpeed} m/s` },
     { label: '습도', value: '59%' },
     { label: '자외선 지수', value: '2 낮음' },
   ],

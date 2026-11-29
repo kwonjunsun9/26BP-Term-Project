@@ -176,6 +176,16 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
 .location-credit a { color: inherit; text-underline-offset: .12em; }
 
 .weather-card { display: grid; gap: 1rem; font-variant-numeric: tabular-nums; }
+.weather-comment {
+  display: grid;
+  gap: .18rem;
+  margin: -.25rem 0 .125rem;
+  color: var(--muted);
+  font-size: .98rem;
+  word-break: keep-all;
+}
+.weather-comment strong { color: var(--ink); font-size: 1.05rem; font-weight: 720; }
+
 .weather-summary, .weather-metrics, .weather-forecast, .weekly-forecast, .outfit-card, .news-list, .records-panel {
   border: 1px solid var(--border);
   border-radius: var(--panel-radius);
@@ -690,6 +700,8 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
   .header-inner { min-height: 3.75rem; }
   .brand-icon { width: 2.25rem; height: 2.25rem; border-radius: .65rem; }
   .weather-heading { align-items: flex-start; flex-direction: column; gap: .9rem; }
+  .weather-comment { margin: -.15rem 0 0; font-size: .88rem; }
+  .weather-comment strong { font-size: .94rem; }
   .weather-overview { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
   .outfit-list { gap: .65rem; }
 

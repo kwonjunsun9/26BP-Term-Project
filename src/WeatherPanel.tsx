@@ -285,6 +285,39 @@ function readElapsedMinutes() {
   return Math.floor(Date.now() / millisecondsPerMinute)
 }
 
+function getWeatherComment({ temperature, windSpeed, low }: Pick<typeof sampleWeather, 'temperature' | 'windSpeed' | 'low'>) {
+  const breezy = windSpeed >= 3
+
+  if (temperature < 0) {
+    return {
+      summary: breezy ? '영하의 기온에 바람까지 불어 더 춥게 느껴져요.' : '지금은 영하의 기온이라 추워요.',
+      tip: '따뜻한 외투를 입고 목도리를 챙겨보세요.',
+    }
+  }
+
+  if (temperature < 10) {
+    return {
+      summary: breezy ? '기온이 낮고 바람이 불어 쌀쌀해요.' : '지금은 기온이 낮아 쌀쌀해요.',
+      tip: breezy ? '니트 위에 바람을 막아 줄 외투를 걸쳐보세요.' : '니트에 따뜻한 재킷을 걸쳐보세요.',
+    }
+  }
+
+  if (temperature < 18) {
+    const calmSummary = low < 10 ? '지금은 선선하고, 아침저녁엔 쌀쌀해요.' : '지금은 선선해요.'
+    return {
+      summary: breezy ? '선선한 기온에 바람도 불어요.' : calmSummary,
+      tip: breezy ? '바람을 막아 줄 가벼운 재킷을 챙겨보세요.' : '가벼운 재킷을 챙겨보세요.',
+    }
+  }
+
+  const hot = temperature >= 25
+  const summary = hot ? '지금은 더운 편이에요.' : '지금은 포근해요.'
+  return {
+    summary: breezy ? `${summary} 바람도 불어요.` : summary,
+    tip: hot ? '통기성 좋은 반소매를 입어보세요.' : '가벼운 긴팔 상의를 입어보세요.',
+  }
+}
+
 export default function WeatherPanel() {
   const [elapsedMinutes, setElapsedMinutes] = useState(readElapsedMinutes)
   const { scrollRef: forecastScroll, canScrollLeft, canScrollRight } = useForecastScroll()
@@ -308,6 +341,8 @@ export default function WeatherPanel() {
   const isDaylight = currentClock >= sunrise.time && currentClock < sunset.time
   const currentSky = sampleWeather.sky === 'sunny' && !isDaylight ? 'clearNight' : sampleWeather.sky
   const currentWeatherLabel = currentSky === 'sunny' || currentSky === 'clearNight' ? '맑음' : weatherIcons[currentSky].label
+  const weatherComment = getWeatherComment(sampleWeather)
+  const highDust = sampleWeather.airQuality.some(({ grade }) => grade === '나쁨' || grade === '매우 나쁨')
   const forecast = [
     ...sampleHourlyWeather.slice(currentHour),
     ...sampleHourlyWeather.slice(0, currentHour),
@@ -335,6 +370,10 @@ export default function WeatherPanel() {
 
   return (
     <section className="weather-card" aria-label="오늘 날씨 상세">
+      <p className="weather-comment">
+        <strong>{weatherComment.summary}</strong>
+        <span>{highDust ? '미세먼지가 많아 무리한 야외활동은 자제하세요.' : weatherComment.tip}</span>
+      </p>
       <div className="weather-overview">
         <div className="weather-summary" data-sky={currentSky}>
           <WeatherScene key={currentSky} sky={currentSky} />
