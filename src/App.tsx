@@ -145,7 +145,6 @@ export default function App() {
                 >
                   <LocateFixed size={22} aria-hidden="true" />
                 </button>
-                <span className="sample-label">예시 날씨</span>
               </div>
               <div className="region-select">
                 <select

@@ -699,7 +699,17 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
 @media (max-width: 46rem) {
   .header-inner { min-height: 3.75rem; }
   .brand-icon { width: 2.25rem; height: 2.25rem; border-radius: .65rem; }
-  .weather-heading { align-items: flex-start; flex-direction: column; gap: .9rem; }
+  .weather-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .5rem;
+  }
+  .weather-heading .page-title-group { min-width: 0; flex-wrap: nowrap; column-gap: .25rem; }
+  .weather-heading h1 {
+    font-size: clamp(1.3rem, 5vw, 1.85rem);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
   .weather-comment { margin: -.15rem 0 0; font-size: .88rem; }
   .weather-comment strong { font-size: .94rem; }
   .weather-overview { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
