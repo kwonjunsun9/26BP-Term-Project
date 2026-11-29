@@ -1,35 +1,35 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  BookOpen, ChevronDown, CloudRain, Footprints, Layers, LocateFixed,
-  LockKeyhole, MapPin, Newspaper, Shirt, Sun,
+  BookOpen, ChevronDown, CloudSun, LocateFixed,
+  LockKeyhole, Newspaper, Shirt, Sun,
 } from 'lucide-react'
-import { regions, sampleNews, sampleWeather } from './sampleData'
+import { findAdministrativeDistrict } from './administrativeDistrict'
+import { regions, sampleNews, sampleOutfits, sampleWeather } from './sampleData'
+import WeatherPanel from './WeatherPanel'
 
 const pages = [
+  { id: 'weather', label: '날씨', Icon: CloudSun },
   { id: 'outfit', label: '옷차림', Icon: Shirt },
-  { id: 'news', label: '오늘의 뉴스', Icon: Newspaper },
-  { id: 'records', label: '내 기록', Icon: BookOpen },
+  { id: 'news', label: '뉴스', Icon: Newspaper },
 ] as const
 
-const outfitItems = [
-  { label: '아우터', name: '가벼운 재킷', detail: '아침저녁에는 기온이 내려가니 겉옷을 챙겨요.', Icon: Layers },
-  { label: '상의', name: '긴팔 니트', detail: '걸을 때 덥다면 재킷을 벗어 체온을 조절해요.', Icon: Shirt },
-  { label: '신발', name: '편한 운동화', detail: '비 소식이 적어 평소 신는 운동화가 어울려요.', Icon: Footprints },
-]
-
-function readPage() {
-  return pages.find(({ id }) => window.location.hash === `#${id}`)?.id ?? 'outfit'
+function readRoute() {
+  const hash = window.location.hash
+  if (hash === '#records') return 'records'
+  return pages.find(({ id }) => hash === `#${id}`)?.id ?? 'weather'
 }
 
 type WeatherLocation =
   | { kind: 'region'; region: string }
-  | { kind: 'current'; latitude: number; longitude: number }
+  | { kind: 'current'; district: string; latitude: number; longitude: number }
 
 export default function App() {
-  const [page, setPage] = useState(readPage)
+  const [route, setRoute] = useState(readRoute)
+  const recordsOpen = route === 'records'
+  const page = recordsOpen ? 'outfit' : route
   const [location, setLocation] = useState<WeatherLocation | null>(null)
   const [locating, setLocating] = useState(false)
-  const [locationError, setLocationError] = useState(false)
+  const [locationError, setLocationError] = useState('')
   const locationRequest = useRef(0)
   const regionSelect = useRef<HTMLSelectElement>(null)
   const main = useRef<HTMLElement>(null)
@@ -37,7 +37,7 @@ export default function App() {
 
   useEffect(() => {
     function handleHashChange() {
-      setPage(readPage())
+      setRoute(readRoute())
     }
 
     window.addEventListener('hashchange', handleHashChange)
@@ -54,12 +54,12 @@ export default function App() {
   function requestCurrentLocation() {
     const request = ++locationRequest.current
     setLocating(true)
-    setLocationError(false)
+    setLocationError('')
 
-    function showRegionFallback() {
+    function showRegionFallback(message = '위치를 확인하지 못했어요. 지역을 선택해 주세요.') {
       if (request !== locationRequest.current) return
       setLocating(false)
-      setLocationError(true)
+      setLocationError(message)
       regionSelect.current?.focus({ preventScroll: true })
     }
 
@@ -68,27 +68,36 @@ export default function App() {
       return
     }
 
-    navigator.geolocation.getCurrentPosition(({ coords }) => {
+    navigator.geolocation.getCurrentPosition(async ({ coords }) => {
       if (request !== locationRequest.current) return
-      setLocation({ kind: 'current', latitude: coords.latitude, longitude: coords.longitude })
+
+      const { latitude, longitude } = coords
+      const district = await findAdministrativeDistrict(latitude, longitude).catch(() => undefined)
+      if (request !== locationRequest.current) return
+      if (!district) {
+        showRegionFallback('구·동 이름을 찾지 못했어요. 지역을 선택해 주세요.')
+        return
+      }
+
+      setLocation({ kind: 'current', district, latitude, longitude })
       setLocating(false)
-    }, showRegionFallback, { timeout: 8000, maximumAge: 60000 })
+    }, () => showRegionFallback(), { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 })
   }
 
   function chooseRegion(region: string) {
     locationRequest.current += 1
     setLocation({ kind: 'region', region })
     setLocating(false)
-    setLocationError(false)
+    setLocationError('')
   }
 
-  const locationName = location?.kind === 'current' ? '현재 위치' : location?.region ?? sampleWeather.region
+  const locationName = location?.kind === 'current' ? location.district : location?.region ?? sampleWeather.region
 
   return (
     <>
       <header className="app-header">
         <div className="header-inner container">
-          <a className="brand" href="#outfit">
+          <a className="brand" href="#weather">
             <span className="brand-icon"><Sun size={21} aria-hidden="true" /></span>
             오늘뭐입지?
           </a>
@@ -103,19 +112,25 @@ export default function App() {
         </div>
       </header>
 
-      <main className="container page" ref={main} tabIndex={-1} aria-labelledby="page-title">
-        {page === 'outfit' && (
+      <main className={page === 'weather' ? 'container page weather-page' : 'container page'} ref={main} tabIndex={-1} aria-labelledby="page-title">
+        {page === 'weather' && (
           <>
-            <div className="page-heading">
-              <h1 id="page-title">오늘의 옷차림</h1>
-              <span className="sample-label">예시 데이터</span>
-            </div>
-
-            <div className="location-controls">
-              <button className="locate-button" type="button" onClick={requestCurrentLocation} disabled={locating}>
-                <LocateFixed size={17} aria-hidden="true" />
-                {locating ? '위치 확인 중…' : '현재 위치 사용'}
-              </button>
+            <div className="page-heading weather-heading">
+              <div className="page-title-group">
+                <h1 id="page-title">{locationName}</h1>
+                <button
+                  className="locate-button"
+                  type="button"
+                  aria-label="현재 위치 확인"
+                  title="현재 위치 확인"
+                  aria-busy={locating}
+                  onClick={requestCurrentLocation}
+                  disabled={locating}
+                >
+                  <LocateFixed size={22} aria-hidden="true" />
+                </button>
+                <span className="sample-label">예시 날씨</span>
+              </div>
               <div className="region-select">
                 <select
                   ref={regionSelect}
@@ -131,40 +146,64 @@ export default function App() {
               </div>
             </div>
             <div id="location-status" className="location-status" role="status">
-              {locationError && '현재 위치를 확인할 수 없어요. 지역을 선택해 주세요.'}
-              {!locationError && location?.kind === 'current' && '현재 위치를 확인했어요.'}
+              {locating && '현재 위치를 확인하고 있어요.'}
+              {locationError}
             </div>
 
-            <section className="weather-card" aria-label="오늘 날씨">
-              <p className="weather-location"><MapPin size={17} aria-hidden="true" />{locationName}</p>
-              <div className="weather-reading">
-                <strong>{sampleWeather.temperature}<span>°</span></strong>
-                <span className="weather-condition"><Sun size={19} aria-hidden="true" />{sampleWeather.condition}</span>
-              </div>
-              <div className="weather-details">
-                <span>최고 {sampleWeather.high}° · 최저 {sampleWeather.low}°</span>
-                <span><CloudRain size={17} aria-hidden="true" />강수 확률 {sampleWeather.rainChance}%</span>
+            <WeatherPanel />
+            {location?.kind === 'current' && (
+              <p className="location-credit">
+                행정동 경계 <a href="https://sgis.kostat.go.kr">SGIS</a> (공공누리 제1유형) ·{' '}
+                <a href="https://github.com/vuski/admdongkor">vuski/admdongkor</a> ·{' '}
+                <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+              </p>
+            )}
+          </>
+        )}
+
+        {page === 'outfit' && (
+          <>
+            <div className="page-heading">
+              <h1 id="page-title">오늘의 옷차림</h1>
+              <a
+                className="records-link"
+                href={recordsOpen ? '#outfit' : '#records'}
+                aria-controls="records-panel"
+                aria-expanded={recordsOpen}
+              >
+                <BookOpen size={18} aria-hidden="true" />내 기록
+              </a>
+            </div>
+
+            <section className="records-panel" id="records-panel" aria-labelledby="records-title" hidden={!recordsOpen}>
+              <span className="item-icon"><LockKeyhole size={21} aria-hidden="true" /></span>
+              <div>
+                <h2 id="records-title">로그인이 필요해요</h2>
+                <p className="records-note">로그인 기능을 준비하고 있어요.</p>
               </div>
             </section>
 
-            <section className="outfit-section" aria-labelledby="outfit-title">
-              <div className="section-heading">
-                <h2 id="outfit-title">오늘의 추천 조합</h2>
-                <p>쌀쌀한 아침엔 겉옷을 걸치고, 한낮엔 가볍게 입어 보세요.</p>
-              </div>
-              <ul className="outfit-list">
-                {outfitItems.map(({ label, name, detail, Icon }) => (
-                  <li className="outfit-item" key={label}>
-                    <span className="item-icon"><Icon size={24} aria-hidden="true" /></span>
-                    <div>
-                      <p className="item-category">{label}</p>
-                      <h3>{name}</h3>
-                      <p className="item-detail">{detail}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <ul className="outfit-list">
+              {sampleOutfits.map(({ title, pieces }) => (
+                <li className="outfit-card" key={title}>
+                  <h2>{title}</h2>
+                  <dl className="outfit-pieces">
+                    {pieces.map(({ category, name, color, swatch }) => (
+                      <div className="outfit-piece" key={category}>
+                        <dt>{category}</dt>
+                        <dd>
+                          <span className="outfit-piece-name">{name}</span>
+                          <span className="outfit-color">
+                            <span className="outfit-swatch" style={{ backgroundColor: swatch }} aria-hidden="true" />
+                            {color}
+                          </span>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </li>
+              ))}
+            </ul>
           </>
         )}
 
@@ -185,18 +224,6 @@ export default function App() {
                 </li>
               ))}
             </ul>
-          </>
-        )}
-
-        {page === 'records' && (
-          <>
-            <div className="page-heading"><h1 id="page-title">내 기록</h1></div>
-            <section className="records-panel" aria-labelledby="records-title">
-              <span className="item-icon"><LockKeyhole size={24} aria-hidden="true" /></span>
-              <h2 id="records-title">로그인이 필요해요</h2>
-              <p>내 옷차림을 저장하고 다시 보려면 로그인해 주세요.</p>
-              <p className="records-note">로그인과 기록 기능은 연결 예정입니다.</p>
-            </section>
           </>
         )}
       </main>

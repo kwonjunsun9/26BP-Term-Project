@@ -1,0 +1,5 @@
+# 행정동 경계 데이터
+
+원자료는 [통계청 통계지리정보서비스(SGIS)](https://sgis.kostat.go.kr)가 [공공누리 제1유형](https://www.kogl.or.kr/info/licenseType1.do)으로 공개한 행정동 경계입니다. 가공 데이터는 [vuski/admdongkor](https://github.com/vuski/admdongkor)가 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)으로 배포합니다. [데이터 라이선스 안내](https://github.com/vuski/admdongkor/blob/master/LICENSE-DATA)
+
+앱은 [2026년 10월 1일판 GeoJSON](https://github.com/vuski/admdongkor/blob/master/ver20261001/HangJeongDong_ver20261001.geojson)을 사용합니다. 표시 이름을 시·군·구와 읍·면·동으로 줄이고, 위경도는 10만 배 한 정수로 반올림했습니다. 폴리곤별 경계 상자를 추가하고, 경계 링은 첫 점의 좌표와 이후 점 사이의 차이로 저장한 뒤 gzip으로 압축했습니다.
