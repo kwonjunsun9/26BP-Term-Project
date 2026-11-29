@@ -147,8 +147,17 @@ function useForecastScroll() {
 
     const updateButtons = () => {
       const { scrollLeft, scrollWidth, clientWidth } = scroller
-      setCanScrollLeft(scrollLeft > 1)
-      setCanScrollRight(scrollLeft + clientWidth < scrollWidth - 1)
+      const hasPrevious = scrollLeft > 1
+      const hasNext = scrollLeft + clientWidth < scrollWidth - 1
+      const focused = document.activeElement
+      if (focused?.getAttribute('aria-controls') === scroller.id && (
+        (!hasPrevious && focused.classList.contains('forecast-scroll-previous')) ||
+        (!hasNext && focused.classList.contains('forecast-scroll-next'))
+      )) {
+        scroller.focus({ preventScroll: true })
+      }
+      setCanScrollLeft(hasPrevious)
+      setCanScrollRight(hasNext)
     }
 
     updateButtons()
@@ -235,15 +244,15 @@ function WeeklyForecast({ currentTime }: { currentTime: Date }) {
         </div>
         <div className="weekly-day-periods">
           {periods.map(([label, { sky, rainChance }]) => (
-            <div className="weekly-day-period" key={label}>
+            <div className="weekly-day-period" role="group" aria-label={label} key={label}>
               <WeatherIcon sky={sky} className="weekly-sky-icon" />
-              <span>{label}</span>
+              <span className="weekly-period-label" aria-hidden="true">{label}</span>
               <span className="weekly-rain-chance">{rainChance}%</span>
             </div>
           ))}
         </div>
-        <div className="weekly-day-temperatures">
-          <span>최저 / 최고</span>
+        <div className="weekly-day-temperatures" role="group" aria-label="최저 및 최고 기온">
+          <span aria-hidden="true">최저 / 최고</span>
           <p><strong className="weekly-low">{low}°</strong> / <strong className="weekly-high">{high}°</strong></p>
         </div>
       </li>
@@ -257,10 +266,14 @@ function WeeklyForecast({ currentTime }: { currentTime: Date }) {
         <span className="sample-label">예시 예보</span>
         <ForecastInfo />
       </div>
+      <div className="weekly-forecast-column-headings" aria-hidden="true">
+        <div className="weekly-period-headings"><span>오전</span><span>오후</span></div>
+        <span>최저 / 최고</span>
+      </div>
       <ul className="weekly-forecast-featured">{days.slice(0, 2)}</ul>
       <div className="weekly-forecast-strip">
         <ForecastScrollControls scrollerId="weekly-weather-scroll" unit="날짜" canScrollLeft={canScrollLeft} canScrollRight={canScrollRight} onMove={moveForecast} />
-        <div className="weekly-forecast-scroll" id="weekly-weather-scroll" ref={scrollRef} role="region" aria-label="이후 6일 예보" tabIndex={0}>
+        <div className="weekly-forecast-scroll" id="weekly-weather-scroll" ref={scrollRef} role="region" aria-label="이후 6일 예보" tabIndex={canScrollLeft || canScrollRight ? 0 : -1}>
           <ul className="weekly-forecast-days">{days.slice(2)}</ul>
         </div>
       </div>
@@ -403,7 +416,7 @@ export default function WeatherPanel() {
             </thead>
             <tbody>
               <tr className="hourly-sky-row">
-                <th scope="row">날씨</th>
+                <th scope="row" aria-label="날씨" />
                 {forecast.map(({ hour, sky, rainfall }) => (
                   <td key={hour}>
                     <WeatherIcon sky={rainfall > 0 ? 'rain' : sky} className="hourly-sky-icon" />
@@ -430,7 +443,7 @@ export default function WeatherPanel() {
                 ))}
               </tr>
               <tr className="hourly-rain-chance">
-                <th scope="row">강수 확률 <span className="hourly-unit">%</span></th>
+                <th scope="row">강수확률</th>
                 {forecast.map(({ hour, rainChance }) => <td key={hour}>{rainChance}%</td>)}
               </tr>
               <tr>

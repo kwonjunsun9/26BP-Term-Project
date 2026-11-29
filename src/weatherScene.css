@@ -26,7 +26,7 @@
 .weather-summary[data-sky='partlyCloudy'] {
   --weather-sky-top: #83afc8;
   --weather-sky-bottom: #619abb;
-  --weather-veil: #284a62db;
+  --weather-veil: #203b50dc;
   --weather-sun-icon: #ffdfa5;
   --weather-cloud-icon: #e0edf7;
   text-shadow: 0 1px 6px #243c54ab;
@@ -88,7 +88,7 @@
 }
 
 .weather-summary[data-sky='partlyCloudy'] .weather-scene-veil {
-  background: radial-gradient(ellipse at 50% 52%, var(--weather-veil), #284a628a 29%, #284a6235 54%, transparent 78%);
+  background: radial-gradient(ellipse 58% 108% at 50% 52%, var(--weather-veil), #203b50b0 49%, #284a6235 82%, transparent 100%);
 }
 
 .weather-scene-sun {

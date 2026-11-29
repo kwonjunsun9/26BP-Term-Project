@@ -484,6 +484,7 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
 }
 
 .weekly-forecast-heading { display: flex; align-items: center; gap: .55rem; }
+.weekly-forecast-column-headings { display: none; }
 .weekly-forecast-featured { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
 .weekly-forecast-day { display: grid; align-items: center; gap: .7rem; text-align: center; }
 .weekly-forecast-featured .weekly-forecast-day {
@@ -522,18 +523,80 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
 .weekly-forecast-days .weekly-forecast-day + .weekly-forecast-day { border-inline-start: 1px solid var(--border); }
 .weekly-forecast-days .weekly-day-periods { gap: .25rem; }
 .weekly-forecast-days .weekly-sky-icon { width: 2.6rem; }
-.weekly-forecast-days .weekly-day-temperatures { position: relative; }
-.weekly-forecast-days .weekly-day-temperatures > span {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
+.weekly-forecast-days .weekly-day-temperatures > span { display: none; }
 
 @media (width <= 46rem) {
-  .weekly-forecast-featured { grid-template-columns: minmax(0, 1fr); }
+  .weather-forecast { --forecast-label-width: 5.3rem; }
+  .weather-hourly tr > th:first-child { padding-inline: .42rem; font-size: .82rem; }
+
+  .weekly-forecast {
+    --weekly-columns: minmax(2.8rem, .7fr) minmax(7.25rem, 2fr) minmax(4.25rem, .85fr);
+    row-gap: 0;
+  }
+
+  .weekly-forecast-heading { margin-bottom: .4rem; }
+  .weekly-forecast-column-headings,
+  .weekly-forecast-featured .weekly-forecast-day,
+  .weekly-forecast-days .weekly-forecast-day {
+    display: grid;
+    grid-template-columns: var(--weekly-columns);
+    align-items: center;
+    column-gap: .35rem;
+  }
+
+  .weekly-forecast-column-headings {
+    padding-block: .2rem;
+    color: var(--muted);
+    font-size: .8rem;
+    text-align: end;
+  }
+
+  .weekly-period-headings {
+    grid-column: 2;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    text-align: center;
+  }
+
+  .weekly-forecast-featured, .weekly-forecast-days {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .weekly-forecast-featured .weekly-forecast-day {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .weekly-forecast-days .weekly-forecast-day + .weekly-forecast-day { border-inline-start: 0; }
+  .weekly-forecast-featured .weekly-forecast-day, .weekly-forecast-days .weekly-forecast-day {
+    padding: .52rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .weekly-forecast-days .weekly-forecast-day:last-child { border-bottom: 0; }
+  .weekly-forecast-days .weekly-day-date { text-align: start; }
+  .weekly-forecast-days .weekly-day-temperatures { text-align: end; }
+  .weekly-forecast-featured .weekly-day-temperatures > span { display: none; }
+  .weekly-forecast-strip > .forecast-scroll-controls { display: none; }
+  .weekly-forecast-scroll { overflow: visible; }
+
+  .weekly-day-periods, .weekly-forecast-days .weekly-day-periods {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .12rem;
+  }
+
+  .weekly-day-period {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .12rem;
+  }
+
+  .weekly-day-period > .weekly-period-label { display: none; }
+  .weekly-sky-icon, .weekly-forecast-days .weekly-sky-icon { width: clamp(1.7rem, 8vw, 2.15rem); }
 }
 
 .outfit-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem; }
