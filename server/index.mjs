@@ -1,0 +1,42 @@
+import { createServer } from 'node:http'
+import { readFile } from 'node:fs/promises'
+import { extname } from 'node:path'
+import { createWeatherMiddleware } from './weatherProxy.mjs'
+
+const dist = new URL('../dist/', import.meta.url)
+const weatherMiddleware = createWeatherMiddleware({ serviceKey: process.env.KMA_SERVICE_KEY })
+const contentTypes = {
+  '.bin': 'application/octet-stream',
+  '.css': 'text/css; charset=utf-8',
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.webp': 'image/webp',
+}
+
+async function serveApp(req, res) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, { Allow: 'GET, HEAD' }).end()
+    return
+  }
+
+  const { pathname } = new URL(req.url, 'http://localhost')
+  const file = pathname === '/' ? 'index.html' : pathname.slice(1)
+  const contentType = contentTypes[extname(file)]
+  if (!contentType || (file !== 'index.html' && !/^assets\/[\w.-]+$/.test(file))) {
+    res.writeHead(404).end()
+    return
+  }
+
+  try {
+    const data = await readFile(new URL(file, dist))
+    res.writeHead(200, { 'Content-Type': contentType, 'Content-Length': data.length })
+    res.end(req.method === 'HEAD' ? undefined : data)
+  } catch (error) {
+    res.writeHead(error.code === 'ENOENT' ? 404 : 500).end()
+  }
+}
+
+const port = Number(process.env.PORT ?? 3000)
+createServer((req, res) => {
+  void weatherMiddleware(req, res, () => serveApp(req, res)).catch(() => res.writeHead(400).end())
+}).listen(port, '0.0.0.0', () => console.log(`오늘뭐입지? http://localhost:${port}`))

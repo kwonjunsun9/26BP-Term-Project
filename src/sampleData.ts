@@ -1,27 +1,3 @@
-export type WeatherSky = 'sunny' | 'clearNight' | 'partlyCloudy' | 'cloudy' | 'rain' | 'snow'
-
-const sampleWindSpeed = 1.8
-
-export const sampleWeather = {
-  region: '서울',
-  sky: 'sunny' as WeatherSky,
-  temperature: 12,
-  high: 15,
-  low: 6,
-  rainChance: 10,
-  windSpeed: sampleWindSpeed,
-  details: [
-    { label: '체감 온도', value: '11°' },
-    { label: '바람', value: `남동 ${sampleWindSpeed} m/s` },
-    { label: '습도', value: '59%' },
-    { label: '자외선 지수', value: '2 낮음' },
-  ],
-  airQuality: [
-    { label: '미세먼지', grade: '좋음', concentration: 15 },
-    { label: '초미세먼지', grade: '좋음', concentration: 8 },
-  ],
-}
-
 export const sampleSunEvents = [
   { label: '일출', time: '07:20' },
   { label: '일몰', time: '17:18' },
@@ -56,7 +32,7 @@ export const sampleHourlyWeather = [
 
 export const sampleWeeklyWeather = [
   {
-    low: sampleWeather.low, high: sampleWeather.high,
+    low: 6, high: 15,
     morning: { sky: 'sunny', rainChance: 10 }, afternoon: { sky: 'partlyCloudy', rainChance: 20 },
   },
   {
@@ -88,8 +64,6 @@ export const sampleWeeklyWeather = [
     morning: { sky: 'rain', rainChance: 60 }, afternoon: { sky: 'rain', rainChance: 60 },
   },
 ] as const
-
-export const regions = ['서울', '인천', '수원', '대전', '전주', '광주', '대구', '울산', '부산', '제주']
 
 export const sampleOutfits = [
   {

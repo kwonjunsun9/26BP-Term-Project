@@ -4,8 +4,10 @@ import {
   LockKeyhole, Newspaper, Shirt, Sun,
 } from 'lucide-react'
 import { findAdministrativeDistrict } from './administrativeDistrict'
-import { regions, sampleNews, sampleOutfits, sampleWeather } from './sampleData'
+import { sampleNews, sampleOutfits } from './sampleData'
 import WeatherPanel from './WeatherPanel'
+import { isWeatherRegion, toWeatherPosition, weatherRegions } from './weather'
+import type { WeatherPosition, WeatherRegion } from './weather'
 
 const pages = [
   { id: 'weather', label: '날씨', Icon: CloudSun },
@@ -19,17 +21,28 @@ function readRoute() {
   return pages.find(({ id }) => hash === `#${id}`)?.id ?? 'weather'
 }
 
-type WeatherLocation =
-  | { kind: 'region'; region: string }
-  | { kind: 'current'; district: string; latitude: number; longitude: number }
+const regionPreferenceKey = 'today-outfit.weather-region'
+
+function readSelectedRegion(): WeatherRegion {
+  try {
+    const region = localStorage.getItem(regionPreferenceKey)
+    if (isWeatherRegion(region)) return region
+  } catch {
+    // The selected region is still available for the current session.
+  }
+  return '서울'
+}
 
 export default function App() {
   const [route, setRoute] = useState(readRoute)
   const recordsOpen = route === 'records'
   const page = recordsOpen ? 'outfit' : route
-  const [location, setLocation] = useState<WeatherLocation | null>(null)
+  const [selectedRegion, setSelectedRegion] = useState(readSelectedRegion)
+  const [location, setLocation] = useState<(WeatherPosition & { district: string }) | null>(null)
+  const [checkingPermission, setCheckingPermission] = useState(true)
   const [locating, setLocating] = useState(false)
   const [locationError, setLocationError] = useState('')
+  const [fallbackAttempt, setFallbackAttempt] = useState(0)
   const locationRequest = useRef(0)
   const regionSelect = useRef<HTMLSelectElement>(null)
   const main = useRef<HTMLElement>(null)
@@ -53,14 +66,16 @@ export default function App() {
 
   const requestCurrentLocation = useCallback((focusRegionOnError = true) => {
     const request = ++locationRequest.current
+    setCheckingPermission(false)
     setLocating(true)
     setLocationError('')
 
-    function showRegionFallback(message = '위치를 확인하지 못했어요. 지역을 선택해 주세요.') {
+    function showRegionFallback(message = '위치를 확인하지 못해 선택한 지역의 날씨를 보여드려요.') {
       if (request !== locationRequest.current) return
       setLocating(false)
       setLocationError(message)
-      setLocation((previous) => previous?.kind === 'current' ? null : previous)
+      setLocation(null)
+      setFallbackAttempt((previous) => previous + 1)
       if (focusRegionOnError) regionSelect.current?.focus({ preventScroll: true })
     }
 
@@ -73,41 +88,55 @@ export default function App() {
       if (request !== locationRequest.current) return
 
       const { latitude, longitude } = coords
-      const district = await findAdministrativeDistrict(latitude, longitude).catch(() => undefined)
-      if (request !== locationRequest.current) return
-      if (!district) {
-        showRegionFallback('행정구역 이름을 찾지 못했어요. 지역을 선택해 주세요.')
+      const position = toWeatherPosition(latitude, longitude)
+      if (!position) {
+        showRegionFallback('현재 위치가 조회 범위를 벗어나 선택한 지역의 날씨를 보여드려요.')
         return
       }
 
-      setLocation({ kind: 'current', district, latitude, longitude })
+      const district = await findAdministrativeDistrict(latitude, longitude).catch(() => '현재 위치')
+      if (request !== locationRequest.current) return
+      if (!district) {
+        showRegionFallback('현재 위치의 행정구역을 찾지 못해 선택한 지역의 날씨를 보여드려요.')
+        return
+      }
+
+      setLocation({ ...position, district })
       setLocating(false)
     }, () => showRegionFallback(), { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 })
   }, [])
 
   useEffect(() => {
-    if (page !== 'weather' || locationRequest.current !== 0) return
+    if (page !== 'weather' || !checkingPermission || locationRequest.current !== 0) return
     let active = true
 
     async function locateIfAllowed() {
       const permission = await navigator.permissions?.query({ name: 'geolocation' }).catch(() => undefined)
-      if (active && locationRequest.current === 0 && permission?.state === 'granted') {
-        requestCurrentLocation(false)
-      }
+      if (!active || locationRequest.current !== 0) return
+      if (permission?.state === 'granted') requestCurrentLocation(false)
+      else setCheckingPermission(false)
     }
 
     void locateIfAllowed()
     return () => { active = false }
-  }, [page, requestCurrentLocation])
+  }, [page, checkingPermission, requestCurrentLocation])
 
-  function chooseRegion(region: string) {
+  function chooseRegion(region: WeatherRegion) {
     locationRequest.current += 1
-    setLocation({ kind: 'region', region })
+    setSelectedRegion(region)
+    setLocation(null)
+    setCheckingPermission(false)
     setLocating(false)
     setLocationError('')
+    try {
+      localStorage.setItem(regionPreferenceKey, region)
+    } catch {
+      // Browsers may block storage.
+    }
   }
 
-  const locationName = location?.kind === 'current' ? location.district : location?.region ?? sampleWeather.region
+  const locationName = location?.district ?? selectedRegion
+  const weatherPosition = locating || checkingPermission ? null : location ?? weatherRegions[selectedRegion]
 
   return (
     <>
@@ -151,15 +180,14 @@ export default function App() {
                   ref={regionSelect}
                   aria-label="지역 선택"
                   aria-describedby={locationError ? 'location-status' : undefined}
-                  value={location?.kind === 'region' ? location.region : ''}
+                  value={locating || checkingPermission || location ? 'current' : selectedRegion}
                   onChange={(event) => {
                     if (event.target.value === 'current') requestCurrentLocation()
-                    else chooseRegion(event.target.value)
+                    else if (isWeatherRegion(event.target.value)) chooseRegion(event.target.value)
                   }}
                 >
-                  <option value="" hidden disabled>현재 위치</option>
                   <option value="current" disabled={locating}>현재 위치</option>
-                  {regions.map((region) => <option key={region}>{region}</option>)}
+                  {Object.keys(weatherRegions).map((region) => <option key={region}>{region}</option>)}
                 </select>
                 <ChevronDown size={16} aria-hidden="true" />
               </div>
@@ -169,8 +197,8 @@ export default function App() {
               {locationError}
             </div>
 
-            <WeatherPanel />
-            {location?.kind === 'current' && (
+            <WeatherPanel position={weatherPosition} fallbackAttempt={fallbackAttempt} />
+            {location && location.district !== '현재 위치' && (
               <p className="location-credit">
                 행정동 경계 <a href="https://sgis.kostat.go.kr">SGIS</a> (공공누리 제1유형) ·{' '}
                 <a href="https://github.com/vuski/admdongkor">vuski/admdongkor</a> ·{' '}

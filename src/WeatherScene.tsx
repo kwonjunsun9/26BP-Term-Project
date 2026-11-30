@@ -1,4 +1,4 @@
-import type { WeatherSky } from './sampleData'
+import type { WeatherSky } from './weather'
 import './weatherScene.css'
 
 const layers: Record<WeatherSky, readonly string[]> = {

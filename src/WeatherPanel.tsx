@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Info, Navigation2, Umbrella, X } from 'lucide-react'
-import { sampleHourlyWeather, sampleSunEvents, sampleWeather, sampleWeeklyWeather } from './sampleData'
-import type { WeatherSky } from './sampleData'
+import { sampleHourlyWeather, sampleSunEvents, sampleWeeklyWeather } from './sampleData'
+import { isDaylight } from './weather'
+import type { CurrentWeather, WeatherPosition, WeatherSky } from './weather'
 import WeatherScene from './WeatherScene'
 
 const sunColor = 'var(--weather-sun-icon, #c98218)'
@@ -32,7 +33,7 @@ const weatherIcons = {
     ),
   },
   partlyCloudy: {
-    label: '구름 조금',
+    label: '구름 많음',
     shape: (
       <>
         <g transform="translate(27.7 16) scale(.78)">{sunShape}</g>
@@ -129,7 +130,7 @@ function ForecastInfo() {
           ))}
         </ul>
         <p className="forecast-icon-guide-source">
-          현재 예보는 예시 데이터입니다. 실제 예보는 기상청 데이터를 사용할 예정입니다.
+          시간별·주간 예보는 예시 데이터입니다.
         </p>
       </section>
     </div>
@@ -285,8 +286,15 @@ function readElapsedMinutes() {
   return Math.floor(Date.now() / millisecondsPerMinute)
 }
 
-function getWeatherComment({ temperature, windSpeed, low }: Pick<typeof sampleWeather, 'temperature' | 'windSpeed' | 'low'>) {
-  const breezy = windSpeed >= 3
+function getWeatherComment({ temperature, windSpeed }: CurrentWeather) {
+  const breezy = windSpeed !== null && windSpeed >= 3
+
+  if (temperature === null) {
+    return {
+      summary: '기온을 확인할 수 없어요.',
+      tip: breezy ? '바람을 막아 줄 외투를 챙겨보세요.' : '외출 전 현지 날씨를 확인해 주세요.',
+    }
+  }
 
   if (temperature < 0) {
     return {
@@ -303,9 +311,8 @@ function getWeatherComment({ temperature, windSpeed, low }: Pick<typeof sampleWe
   }
 
   if (temperature < 18) {
-    const calmSummary = low < 10 ? '지금은 선선하고, 아침저녁엔 쌀쌀해요.' : '지금은 선선해요.'
     return {
-      summary: breezy ? '선선한 기온에 바람도 불어요.' : calmSummary,
+      summary: breezy ? '선선한 기온에 바람도 불어요.' : '지금은 선선해요.',
       tip: breezy ? '바람을 막아 줄 가벼운 재킷을 챙겨보세요.' : '가벼운 재킷을 챙겨보세요.',
     }
   }
@@ -318,7 +325,131 @@ function getWeatherComment({ temperature, windSpeed, low }: Pick<typeof sampleWe
   }
 }
 
-export default function WeatherPanel() {
+type WeatherState =
+  | { status: 'loading' }
+  | { status: 'success'; weather: CurrentWeather }
+  | { status: 'error' }
+
+const weatherNumber = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 })
+
+function formatReading(value: number | null, unit: string) {
+  return value === null ? '미제공' : `${weatherNumber.format(value)}${unit}`
+}
+
+function WeatherSourceTime({ timestamp, today }: { timestamp: string; today: Date }) {
+  const time = new Date(timestamp)
+  return (
+    <time dateTime={timestamp}>
+      {isoDate.format(time) !== isoDate.format(today) && `${koreanDate.format(time)} `}
+      {koreanTime.format(time)}
+    </time>
+  )
+}
+
+function CurrentWeatherCard({ position, currentTime }: { position: WeatherPosition | null; currentTime: Date }) {
+  const [state, setState] = useState<WeatherState>({ status: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+  const grid = position?.grid
+
+  useEffect(() => {
+    if (!grid) return
+    const controller = new AbortController()
+    const params = new URLSearchParams({ nx: String(grid.nx), ny: String(grid.ny) })
+
+    async function loadWeather() {
+      try {
+        const response = await fetch(`/api/weather/current?${params}`, { signal: controller.signal })
+        if (!response.ok) throw new Error('Weather request failed')
+        const weather: CurrentWeather = await response.json()
+        if (!controller.signal.aborted) setState({ status: 'success', weather })
+      } catch {
+        if (!controller.signal.aborted) setState({ status: 'error' })
+      }
+    }
+
+    void loadWeather()
+    return () => controller.abort()
+  }, [grid, attempt])
+
+  function retryWeather() {
+    setState({ status: 'loading' })
+    setAttempt((previous) => previous + 1)
+  }
+
+  if (state.status === 'loading') {
+    return <p className="weather-summary weather-status" role="status">날씨를 불러오는 중이에요.</p>
+  }
+
+  if (state.status === 'error') {
+    return (
+      <div className="weather-summary weather-status">
+        <p role="alert">현재 날씨를 불러오지 못했어요.</p>
+        <button className="weather-retry" type="button" onClick={retryWeather}>다시 시도</button>
+      </div>
+    )
+  }
+
+  const { weather } = state
+  const { temperature, feelsLike, windSpeed, humidity, rainChance, sky, observedAt, forecastAt } = weather
+  const currentSky = sky === 'sunny' && position && !isDaylight(currentTime, position) ? 'clearNight' : sky
+  const weatherLabel = currentSky === 'sunny' || currentSky === 'clearNight'
+    ? '맑음'
+    : currentSky ? weatherIcons[currentSky].label : '날씨 상태 미제공'
+  const weatherComment = getWeatherComment(weather)
+
+  return (
+    <>
+      <p className="weather-comment">
+        <strong>{weatherComment.summary}</strong>
+        <span>{weatherComment.tip}</span>
+      </p>
+      <div className="weather-overview">
+        <div className="weather-summary" data-sky={currentSky ?? undefined}>
+          {currentSky && <WeatherScene key={currentSky} sky={currentSky} />}
+          <time className="weather-date" dateTime={isoDate.format(currentTime)}>{koreanDate.format(currentTime)}</time>
+          <div className="weather-reading">
+            {currentSky && <WeatherIcon sky={currentSky} className="weather-sky-icon" decorative />}
+            {temperature === null
+              ? <span>기온 미제공</span>
+              : <strong aria-label={`기온 ${formatReading(temperature, '°C')}`}>{weatherNumber.format(temperature)}<span>°</span></strong>}
+          </div>
+          <p className="weather-details">
+            <strong>{weatherLabel}</strong>
+            <span className="weather-rain-chance">
+              <Umbrella size={16} strokeWidth={1.75} aria-hidden="true" />
+              강수확률 {formatReading(rainChance, '%')}
+            </span>
+          </p>
+          <p className="weather-source">
+            <a href="https://www.data.go.kr/data/15084084/openapi.do">기상청</a>
+            <span><WeatherSourceTime timestamp={observedAt} today={currentTime} /> 관측</span>
+            {forecastAt && <span><WeatherSourceTime timestamp={forecastAt} today={currentTime} /> 예보</span>}
+          </p>
+        </div>
+
+        <dl className="weather-metrics">
+          <div>
+            <dt>체감온도{feelsLike !== null && ' (추정)'}</dt>
+            <dd>{formatReading(feelsLike, '°')}</dd>
+          </div>
+          <div>
+            <dt>풍속</dt>
+            <dd>{formatReading(windSpeed, ' m/s')}</dd>
+          </div>
+          <div>
+            <dt>습도</dt>
+            <dd>{formatReading(humidity, '%')}</dd>
+          </div>
+        </dl>
+      </div>
+    </>
+  )
+}
+
+export default function WeatherPanel({ position, fallbackAttempt }: {
+  position: WeatherPosition | null
+  fallbackAttempt: number
+}) {
   const [elapsedMinutes, setElapsedMinutes] = useState(readElapsedMinutes)
   const { scrollRef: forecastScroll, canScrollLeft, canScrollRight } = useForecastScroll()
 
@@ -335,14 +466,8 @@ export default function WeatherPanel() {
   }
 
   const currentTime = new Date(elapsedMinutes * millisecondsPerMinute)
-  const currentClock = koreanTime.format(currentTime)
-  const currentHour = Number(currentClock.slice(0, 2))
-  const [sunrise, sunset] = sampleSunEvents
-  const isDaylight = currentClock >= sunrise.time && currentClock < sunset.time
-  const currentSky = sampleWeather.sky === 'sunny' && !isDaylight ? 'clearNight' : sampleWeather.sky
-  const currentWeatherLabel = currentSky === 'sunny' || currentSky === 'clearNight' ? '맑음' : weatherIcons[currentSky].label
-  const weatherComment = getWeatherComment(sampleWeather)
-  const highDust = sampleWeather.airQuality.some(({ grade }) => grade === '나쁨' || grade === '매우 나쁨')
+  const currentHour = Number(koreanTime.format(currentTime).slice(0, 2))
+  const gridKey = position ? `${position.grid.nx},${position.grid.ny}:${fallbackAttempt}` : 'waiting-for-location'
   const forecast = [
     ...sampleHourlyWeather.slice(currentHour),
     ...sampleHourlyWeather.slice(0, currentHour),
@@ -370,51 +495,12 @@ export default function WeatherPanel() {
 
   return (
     <section className="weather-card" aria-label="오늘 날씨 상세">
-      <p className="weather-comment">
-        <strong>{weatherComment.summary}</strong>
-        <span>{highDust ? '미세먼지가 많아 무리한 야외활동은 자제하세요.' : weatherComment.tip}</span>
-      </p>
-      <div className="weather-overview">
-        <div className="weather-summary" data-sky={currentSky}>
-          <WeatherScene key={currentSky} sky={currentSky} />
-          <time className="weather-date" dateTime={isoDate.format(currentTime)}>{koreanDate.format(currentTime)}</time>
-          <div className="weather-reading">
-            <WeatherIcon sky={currentSky} className="weather-sky-icon" decorative />
-            <strong>{sampleWeather.temperature}<span>°</span></strong>
-          </div>
-          <p className="weather-details">
-            <strong>{currentWeatherLabel}</strong>
-            <span className="weather-rain-chance">
-              <Umbrella size={16} strokeWidth={1.75} role="img" aria-label="강수 확률" />
-              {sampleWeather.rainChance}%
-            </span>
-          </p>
-          <p className="weather-range">최저 {sampleWeather.low}° · 최고 {sampleWeather.high}°</p>
-        </div>
-
-        <dl className="weather-metrics">
-          {sampleWeather.details.map(({ label, value }) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-          <div className="weather-dust">
-            <dt>미세 · 초미세 <span className="weather-dust-unit">㎍/㎥</span></dt>
-            <dd>
-              {sampleWeather.airQuality.map(({ label, grade, concentration }) => (
-                <span key={label} className="weather-dust-reading" role="group" aria-label={label}>
-                  <span className="weather-dust-grade" data-grade={grade}>{grade}</span> {concentration}
-                </span>
-              ))}
-            </dd>
-          </div>
-        </dl>
-      </div>
+      <CurrentWeatherCard key={gridKey} position={position} currentTime={currentTime} />
 
       <div className="weather-forecast">
         <div className="forecast-heading">
           <h2 id="hourly-weather-title">시간별 예보</h2>
+          <span className="sample-label">예시 예보</span>
           <ForecastInfo />
         </div>
         <ForecastScrollControls scrollerId="hourly-weather-scroll" unit="시간대" canScrollLeft={canScrollLeft} canScrollRight={canScrollRight} onMove={moveForecast} />
