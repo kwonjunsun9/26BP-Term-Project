@@ -1,8 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Info, Navigation2, Umbrella, X } from 'lucide-react'
-import { sampleHourlyWeather, sampleSunEvents, sampleWeeklyWeather } from './sampleData'
 import { isDaylight } from './weather'
-import type { CurrentWeather, WeatherPosition, WeatherSky } from './weather'
+import type { CurrentWeather, DustReading, HourlyForecastPoint, WeatherForecast, WeatherPosition, WeatherSky } from './weather'
 import WeatherScene from './WeatherScene'
 
 const sunColor = 'var(--weather-sun-icon, #c98218)'
@@ -69,7 +68,12 @@ const weatherIcons = {
   },
 }
 
-function WeatherIcon({ sky, className, decorative = false }: { sky: WeatherSky; className: string; decorative?: boolean }) {
+function WeatherIcon({ sky, className, decorative = false }: {
+  sky: WeatherSky | null
+  className: string
+  decorative?: boolean
+}) {
+  if (!sky) return <span className={className} role="img" aria-label="날씨 미제공">—</span>
   const { label, shape } = weatherIcons[sky]
   const accessibility = decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': label }
 
@@ -80,7 +84,11 @@ function WeatherIcon({ sky, className, decorative = false }: { sky: WeatherSky; 
   )
 }
 
-function ForecastInfo() {
+function ForecastInfo({ kind, sources, currentTime }: {
+  kind: 'hourly' | 'weekly'
+  sources: WeatherForecast['sources']
+  currentTime: Date
+}) {
   const [isOpen, setIsOpen] = useState(false)
   const guideId = useId()
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -129,9 +137,26 @@ function ForecastInfo() {
             </li>
           ))}
         </ul>
-        <p className="forecast-icon-guide-source">
-          시간별·주간 예보는 예시 데이터입니다.
-        </p>
+        <div className="forecast-icon-guide-source">
+          <p>
+            <a href="https://www.data.go.kr/data/15084084/openapi.do">기상청 단기예보</a>
+            {sources.short && <> · <WeatherSourceTime timestamp={sources.short} today={currentTime} /> 발표</>}
+          </p>
+          {kind === 'hourly' ? (
+            <p>일출·일몰은 위치를 기준으로 계산한 시각입니다.</p>
+          ) : (
+            <>
+              <p><a href="https://www.data.go.kr/data/15059468/openapi.do">기상청 중기예보</a></p>
+              {sources.land && (
+                <p>날씨 {sources.land.name} · <WeatherSourceTime timestamp={sources.land.issuedAt} today={currentTime} /> 발표</p>
+              )}
+              {sources.temperature && (
+                <p>기온 {sources.temperature.name} · <WeatherSourceTime timestamp={sources.temperature.issuedAt} today={currentTime} /> 발표</p>
+              )}
+              <p>단기예보의 오전·오후 강수확률은 각 시간대의 최댓값입니다.</p>
+            </>
+          )}
+        </div>
       </section>
     </div>
   )
@@ -194,8 +219,7 @@ function ForecastScrollControls({ scrollerId, unit, canScrollLeft, canScrollRigh
   )
 }
 
-// A named wind comes from this bearing. Its arrow points towards where it blows.
-const windBearings = { 북: 0, 북동: 45, 동: 90, 남동: 135, 남: 180, 남서: 225, 서: 270, 북서: 315 }
+const windDirections = ['북', '북동', '동', '남동', '남', '남서', '서', '북서']
 const seoulTimeZone = 'Asia/Seoul'
 const millisecondsPerMinute = 60_000
 const millisecondsPerHour = 60 * millisecondsPerMinute
@@ -223,7 +247,11 @@ const isoDate = new Intl.DateTimeFormat('sv-SE', {
 })
 const weeklyWeekday = new Intl.DateTimeFormat('ko-KR', { timeZone: seoulTimeZone, weekday: 'short' })
 
-function WeeklyForecast({ currentTime }: { currentTime: Date }) {
+function WeeklyForecast({ forecast, currentTime, onRetry }: {
+  forecast: WeatherForecast
+  currentTime: Date
+  onRetry: () => void
+}) {
   const { scrollRef, canScrollLeft, canScrollRight } = useForecastScroll()
 
   function moveForecast(direction: number) {
@@ -231,11 +259,11 @@ function WeeklyForecast({ currentTime }: { currentTime: Date }) {
     if (scroller) scroller.scrollBy({ left: direction * scroller.clientWidth })
   }
 
-  const days = sampleWeeklyWeather.map(({ morning, afternoon, low, high }, index) => {
-    const date = new Date(currentTime.getTime() + index * 24 * millisecondsPerHour)
-    const dateKey = isoDate.format(date)
-    const label = index === 0 ? '오늘' : index === 1 ? '내일' : weeklyWeekday.format(date)
-    const periods = [['오전', morning], ['오후', afternoon]] as const
+  const today = isoDate.format(currentTime)
+  const tomorrow = isoDate.format(currentTime.getTime() + 24 * millisecondsPerHour)
+  const days = forecast.weekly.map(({ date: dateKey, low, high, periods }) => {
+    const date = new Date(`${dateKey}T00:00:00+09:00`)
+    const label = dateKey === today ? '오늘' : dateKey === tomorrow ? '내일' : weeklyWeekday.format(date)
 
     return (
       <li className="weekly-forecast-day" key={dateKey}>
@@ -243,18 +271,18 @@ function WeeklyForecast({ currentTime }: { currentTime: Date }) {
           <h3 data-weekday={label}>{label}</h3>
           <time dateTime={dateKey}>{dateKey.slice(5).replace('-', '.')}</time>
         </div>
-        <div className="weekly-day-periods">
-          {periods.map(([label, { sky, rainChance }]) => (
+        <div className="weekly-day-periods" data-daily={periods.length === 1}>
+          {periods.map(({ label, sky, rainChance }) => (
             <div className="weekly-day-period" role="group" aria-label={label} key={label}>
               <WeatherIcon sky={sky} className="weekly-sky-icon" />
               <span className="weekly-period-label" aria-hidden="true">{label}</span>
-              <span className="weekly-rain-chance">{rainChance}%</span>
+              <span className="weekly-rain-chance">{formatReading(rainChance, '%')}</span>
             </div>
           ))}
         </div>
         <div className="weekly-day-temperatures" role="group" aria-label="최저 및 최고 기온">
           <span aria-hidden="true">최저 / 최고</span>
-          <p><strong className="weekly-low">{low}°</strong> / <strong className="weekly-high">{high}°</strong></p>
+          <p><strong className="weekly-low">{formatTemperature(low)}</strong> / <strong className="weekly-high">{formatTemperature(high)}</strong></p>
         </div>
       </li>
     )
@@ -264,9 +292,14 @@ function WeeklyForecast({ currentTime }: { currentTime: Date }) {
     <section className="weekly-forecast" aria-labelledby="weekly-weather-title">
       <div className="weekly-forecast-heading">
         <h2 id="weekly-weather-title">주간 예보</h2>
-        <span className="sample-label">예시 예보</span>
-        <ForecastInfo />
+        <ForecastInfo kind="weekly" sources={forecast.sources} currentTime={currentTime} />
       </div>
+      {(!forecast.sources.land || !forecast.sources.temperature) && (
+        <div className="forecast-notice">
+          <p>중기예보 일부를 불러오지 못했어요.</p>
+          <button className="weather-retry" type="button" onClick={onRetry}>예보 다시 시도</button>
+        </div>
+      )}
       <div className="weekly-forecast-column-headings" aria-hidden="true">
         <div className="weekly-period-headings"><span>오전</span><span>오후</span></div>
         <span>최저 / 최고</span>
@@ -331,9 +364,34 @@ type WeatherState =
   | { status: 'error' }
 
 const weatherNumber = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 })
+const temperatureNumber = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 0 })
+
+function formatWindDirection(degrees: number) {
+  return windDirections[Math.round(degrees / 45) % windDirections.length]
+}
 
 function formatReading(value: number | null, unit: string) {
   return value === null ? '미제공' : `${weatherNumber.format(value)}${unit}`
+}
+
+function formatTemperature(value: number | null, unit = '°') {
+  if (value === null) return '미제공'
+  return `${temperatureNumber.format(Math.abs(value) < .5 ? 0 : value)}${unit}`
+}
+
+function formatUvIndex(index: number | null) {
+  if (index === null) return '미제공'
+  const grade = index < 3 ? '낮음' : index < 6 ? '보통' : index < 8 ? '높음' : index < 11 ? '매우 높음' : '위험'
+  return `${formatReading(index, '')} ${grade}`
+}
+
+function WeatherDustReading({ label, reading }: { label: string; reading: DustReading | null }) {
+  return (
+    <span className="weather-dust-reading" role="group" aria-label={label}>
+      {reading?.grade && <span className="weather-dust-grade" data-grade={reading.grade}>{reading.grade}{' '}</span>}
+      {formatReading(reading?.concentration ?? null, '')}
+    </span>
+  )
 }
 
 function WeatherSourceTime({ timestamp, today }: { timestamp: string; today: Date }) {
@@ -346,15 +404,93 @@ function WeatherSourceTime({ timestamp, today }: { timestamp: string; today: Dat
   )
 }
 
+function WeatherSourceInfo({ observedAt, forecastAt, airQuality, currentTime }: Pick<
+  CurrentWeather, 'observedAt' | 'forecastAt' | 'airQuality'
+> & { currentTime: Date }) {
+  const [isOpen, setIsOpen] = useState(false)
+  const popupId = useId()
+  const sourceRef = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!isOpen) return
+
+    function dismissOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !sourceRef.current?.contains(event.target)) setIsOpen(false)
+    }
+
+    function dismissOnEscape(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      setIsOpen(false)
+      if (sourceRef.current?.contains(document.activeElement)) buttonRef.current?.focus()
+    }
+
+    document.addEventListener('pointerdown', dismissOutside)
+    document.addEventListener('keydown', dismissOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside)
+      document.removeEventListener('keydown', dismissOnEscape)
+    }
+  }, [isOpen])
+
+  return (
+    <div className="weather-source-info" ref={sourceRef}>
+      <button
+        type="button"
+        className="weather-source-button"
+        ref={buttonRef}
+        aria-label="데이터 출처"
+        aria-controls={popupId}
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen((open) => !open)}
+      >
+        <Info size={18} aria-hidden="true" />
+      </button>
+      <section
+        id={popupId}
+        className="weather-source-popup"
+        aria-labelledby={`${popupId}-title`}
+        hidden={!isOpen}
+      >
+        <h3 id={`${popupId}-title`}>데이터 출처</h3>
+        <dl>
+          <div>
+            <dt>
+              <a href="https://www.data.go.kr/data/15084084/openapi.do" target="_blank" rel="noopener noreferrer">날씨 정보 - 기상청</a>
+            </dt>
+            <dd>
+              <WeatherSourceTime timestamp={observedAt} today={currentTime} /> 관측
+              {forecastAt && <> · <WeatherSourceTime timestamp={forecastAt} today={currentTime} /> 예보</>}
+            </dd>
+          </div>
+          {airQuality && (
+            <div>
+              <dt>
+                <a href="https://www.airkorea.or.kr/web/realSearch?pMENU_NO=97" target="_blank" rel="noopener noreferrer">미세먼지 측정 - 에어코리아</a>
+              </dt>
+              <dd>
+                {airQuality.station} 측정소
+                {airQuality.measuredAt && <> · <WeatherSourceTime timestamp={airQuality.measuredAt} today={currentTime} /> 측정</>}
+              </dd>
+            </div>
+          )}
+        </dl>
+      </section>
+    </div>
+  )
+}
+
 function CurrentWeatherCard({ position, currentTime }: { position: WeatherPosition | null; currentTime: Date }) {
   const [state, setState] = useState<WeatherState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const grid = position?.grid
+  const areaNo = position?.areaNo
 
   useEffect(() => {
     if (!grid) return
     const controller = new AbortController()
     const params = new URLSearchParams({ nx: String(grid.nx), ny: String(grid.ny) })
+    if (areaNo) params.set('areaNo', areaNo)
 
     async function loadWeather() {
       try {
@@ -369,7 +505,7 @@ function CurrentWeatherCard({ position, currentTime }: { position: WeatherPositi
 
     void loadWeather()
     return () => controller.abort()
-  }, [grid, attempt])
+  }, [grid, areaNo, attempt])
 
   function retryWeather() {
     setState({ status: 'loading' })
@@ -390,7 +526,13 @@ function CurrentWeatherCard({ position, currentTime }: { position: WeatherPositi
   }
 
   const { weather } = state
-  const { temperature, feelsLike, windSpeed, humidity, rainChance, sky, observedAt, forecastAt } = weather
+  const {
+    temperature, feelsLike, windSpeed, humidity, rainChance, sky, observedAt, forecastAt,
+    low = null, high = null, windDirection = null, uvIndex = null, airQuality = null,
+  } = weather
+  const windDirectionName = windSpeed && windDirection !== null
+    ? formatWindDirection(windDirection)
+    : null
   const currentSky = sky === 'sunny' && position && !isDaylight(currentTime, position) ? 'clearNight' : sky
   const weatherLabel = currentSky === 'sunny' || currentSky === 'clearNight'
     ? '맑음'
@@ -411,38 +553,316 @@ function CurrentWeatherCard({ position, currentTime }: { position: WeatherPositi
             {currentSky && <WeatherIcon sky={currentSky} className="weather-sky-icon" decorative />}
             {temperature === null
               ? <span>기온 미제공</span>
-              : <strong aria-label={`기온 ${formatReading(temperature, '°C')}`}>{weatherNumber.format(temperature)}<span>°</span></strong>}
+              : <strong aria-label={`기온 ${formatTemperature(temperature, '°C')}`}>{formatTemperature(temperature, '')}<span>°</span></strong>}
           </div>
           <p className="weather-details">
             <strong>{weatherLabel}</strong>
             <span className="weather-rain-chance">
-              <Umbrella size={16} strokeWidth={1.75} aria-hidden="true" />
-              강수확률 {formatReading(rainChance, '%')}
+              <Umbrella size={16} strokeWidth={1.75} role="img" aria-label="강수확률" />
+              {formatReading(rainChance, '%')}
             </span>
           </p>
-          <p className="weather-source">
-            <a href="https://www.data.go.kr/data/15084084/openapi.do">기상청</a>
-            <span><WeatherSourceTime timestamp={observedAt} today={currentTime} /> 관측</span>
-            {forecastAt && <span><WeatherSourceTime timestamp={forecastAt} today={currentTime} /> 예보</span>}
-          </p>
+          <p className="weather-range">최저 {formatTemperature(low)} · 최고 {formatTemperature(high)}</p>
         </div>
 
-        <dl className="weather-metrics">
-          <div>
-            <dt>체감온도{feelsLike !== null && ' (추정)'}</dt>
-            <dd>{formatReading(feelsLike, '°')}</dd>
-          </div>
-          <div>
-            <dt>풍속</dt>
-            <dd>{formatReading(windSpeed, ' m/s')}</dd>
-          </div>
-          <div>
-            <dt>습도</dt>
-            <dd>{formatReading(humidity, '%')}</dd>
-          </div>
-        </dl>
+        <section className="weather-metrics-card" aria-label="상세정보">
+          <WeatherSourceInfo observedAt={observedAt} forecastAt={forecastAt} airQuality={airQuality} currentTime={currentTime} />
+          <dl className="weather-metrics">
+            <div>
+              <dt>체감온도</dt>
+              <dd>{formatTemperature(feelsLike)}</dd>
+            </div>
+            <div>
+              <dt>바람</dt>
+              <dd>{windDirectionName && `${windDirectionName} `}{formatReading(windSpeed, ' m/s')}</dd>
+            </div>
+            <div>
+              <dt>습도</dt>
+              <dd>{formatReading(humidity, '%')}</dd>
+            </div>
+            <div>
+              <dt title="기상청 3시간 예보">자외선 지수</dt>
+              <dd>{formatUvIndex(uvIndex)}</dd>
+            </div>
+            <div className="weather-dust">
+              <dt>미세 · 초미세 <span className="weather-dust-unit">㎍/㎥</span></dt>
+              <dd className="weather-dust-values">
+                {airQuality ? (
+                  <>
+                    <WeatherDustReading label="미세먼지" reading={airQuality.pm10} />
+                    <WeatherDustReading label="초미세먼지" reading={airQuality.pm25} />
+                  </>
+                ) : '미제공'}
+              </dd>
+            </div>
+          </dl>
+        </section>
       </div>
     </>
+  )
+}
+
+function getSunEvents(date: string, position: WeatherPosition) {
+  const midnight = Date.parse(`${date}T00:00:00+09:00`)
+  const noon = 12 * 60
+
+  function transition(start: number, end: number, daylight: boolean) {
+    while (end - start > 1) {
+      const middle = Math.floor((start + end) / 2)
+      const time = new Date(midnight + middle * millisecondsPerMinute)
+      if (isDaylight(time, position) === daylight) end = middle
+      else start = middle
+    }
+    return new Date(midnight + end * millisecondsPerMinute)
+  }
+
+  return [
+    { label: '일출', time: transition(0, noon, true) },
+    { label: '일몰', time: transition(noon, 24 * 60, false) },
+  ]
+}
+
+function temperatureAreas(hourly: HourlyForecastPoint[]) {
+  const temperatures = hourly.flatMap(({ temperature }) => temperature === null ? [] : [temperature])
+  if (!temperatures.length) return []
+
+  const minimum = Math.min(...temperatures)
+  const range = Math.max(1, Math.max(...temperatures) - minimum)
+  const runs: { x: number; y: number }[][] = []
+  let run: { x: number; y: number }[] | undefined
+
+  for (const [index, { temperature }] of hourly.entries()) {
+    if (temperature === null) {
+      run = undefined
+      continue
+    }
+    if (!run) {
+      run = []
+      runs.push(run)
+    }
+    run.push({
+      x: (index + .5) * graphColumnWidth,
+      y: graphBottom - (temperature - minimum) / range * (graphBottom - graphTop),
+    })
+  }
+
+  return runs.map((points) => {
+    const first = points[0]
+    const last = points[points.length - 1]
+    const left = first.x - graphColumnWidth / 2
+    const right = last.x + graphColumnWidth / 2
+    const curve = points.slice(1).map((point, index) => {
+      const previous = points[index]
+      const midpoint = (previous.x + point.x) / 2
+      return `C ${midpoint},${previous.y} ${midpoint},${point.y} ${point.x},${point.y}`
+    }).join(' ')
+    return `M ${left},${first.y} H ${first.x} ${curve} H ${right} V ${graphHeight} H ${left} Z`
+  })
+}
+
+function HourlyForecast({ forecast, position, currentTime }: {
+  forecast: WeatherForecast
+  position: WeatherPosition
+  currentTime: Date
+}) {
+  const { scrollRef, canScrollLeft, canScrollRight } = useForecastScroll()
+
+  function moveForecast(direction: number) {
+    const scroller = scrollRef.current
+    if (!scroller) return
+    const pinnedColumnWidth = scroller.querySelector('th')?.offsetWidth ?? 0
+    scroller.scrollBy({ left: direction * (scroller.clientWidth - pinnedColumnWidth) })
+  }
+
+  const today = isoDate.format(currentTime)
+  const tomorrow = isoDate.format(currentTime.getTime() + 24 * millisecondsPerHour)
+  const hourly = forecast.hourly.map((entry) => {
+    const time = new Date(entry.time)
+    const date = isoDate.format(time)
+    const hour = koreanTime.format(time).slice(0, 2)
+    const sky: WeatherSky | null = entry.sky === 'sunny' && !isDaylight(time, position) ? 'clearNight' : entry.sky
+    return { ...entry, sky, date, hour }
+  })
+  const dayBoundary = hourly.findIndex(({ date }, index) => index > 0 && date !== hourly[index - 1].date)
+  const sunEvents = new Map([...new Set(hourly.map(({ date }) => date))].map((date) => [date, getSunEvents(date, position)]))
+  const areas = temperatureAreas(forecast.hourly)
+
+  return (
+    <section className="weather-forecast" aria-labelledby="hourly-weather-title">
+      <div className="forecast-heading">
+        <h2 id="hourly-weather-title">시간별 예보</h2>
+        <ForecastInfo kind="hourly" sources={forecast.sources} currentTime={currentTime} />
+      </div>
+      <ForecastScrollControls scrollerId="hourly-weather-scroll" unit="시간대" canScrollLeft={canScrollLeft} canScrollRight={canScrollRight} onMove={moveForecast} />
+      <div className="weather-hourly-scroll" id="hourly-weather-scroll" ref={scrollRef} role="region" aria-labelledby="hourly-weather-title" tabIndex={0}>
+        <table
+          className="weather-hourly"
+          aria-labelledby="hourly-weather-title"
+          style={{ width: `calc(var(--forecast-label-width) + ${hourly.length} * var(--forecast-hour-width))` }}
+        >
+          <colgroup>
+            <col className="forecast-label-column" />
+            <col className="forecast-hour-column" span={hourly.length} />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">시각</th>
+              {hourly.map(({ time, hour, date }, index) => {
+                const sunEvent = sunEvents.get(date)?.find(({ time }) => koreanTime.format(time).startsWith(hour + ':'))
+                const dayLabel = date === today ? '오늘' : date === tomorrow ? '내일' : date.slice(5).replace('-', '.')
+                const timeLabel = `${hour}시`
+                const columnLabel = `${dayLabel} ${timeLabel}`
+                return (
+                  <th
+                    id={`forecast-hour-${index}`}
+                    scope="col"
+                    className={date !== today ? 'hourly-next-day' : undefined}
+                    aria-label={sunEvent ? `${columnLabel}, ${sunEvent.label} ${koreanTime.format(sunEvent.time)}` : columnLabel}
+                    key={time}
+                  >
+                    {date !== today && (index === 0 || index === dayBoundary) && <span className="hourly-day-label">{dayLabel}</span>}
+                    {sunEvent && (
+                      <span className="hourly-sun-event">
+                        {sunEvent.label}{' '}<time dateTime={sunEvent.time.toISOString()}>{koreanTime.format(sunEvent.time)}</time>
+                      </span>
+                    )}
+                    <time dateTime={time}>{timeLabel}</time>
+                  </th>
+                )
+              })}
+            </tr>
+          </thead>
+          <tbody>
+            <tr className="hourly-sky-row">
+              <th scope="row" aria-label="날씨" />
+              {hourly.map(({ time, sky }) => (
+                <td key={time}><WeatherIcon sky={sky} className="hourly-sky-icon" /></td>
+              ))}
+            </tr>
+            <tr>
+              <th id="hourly-temperature-label" scope="row" rowSpan={2} aria-label="기온" />
+              <td className="hourly-temperature-plot" colSpan={hourly.length}>
+                <svg viewBox={`0 0 ${hourly.length * graphColumnWidth} ${graphHeight}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                  <defs>
+                    <linearGradient id="hourly-temperature-fill" x2="0" y2={graphHeight} gradientUnits="userSpaceOnUse">
+                      <stop offset="45%" stopColor="#c4e4fa" />
+                      <stop offset="100%" stopColor="#e9f6ff" stopOpacity="0" />
+                    </linearGradient>
+                  </defs>
+                  {areas.map((area) => <path key={area} d={area} fill="url(#hourly-temperature-fill)" />)}
+                </svg>
+              </td>
+            </tr>
+            <tr className="hourly-temperature">
+              {hourly.map(({ time, temperature }, index) => (
+                <td key={time} headers={`hourly-temperature-label forecast-hour-${index}`}>{formatTemperature(temperature)}</td>
+              ))}
+            </tr>
+            <tr className="hourly-rain-chance">
+              <th scope="row">강수확률</th>
+              {hourly.map(({ time, rainChance }) => <td key={time}>{formatReading(rainChance, '%')}</td>)}
+            </tr>
+            <tr className="hourly-rainfall">
+              <th scope="row">강수량 <span className="hourly-unit">mm</span></th>
+              {hourly.map(({ time, rainfall }) => <td key={time}>{rainfall ?? '미제공'}</td>)}
+            </tr>
+            <tr className="hourly-humidity">
+              <th scope="row">습도 <span className="hourly-unit">%</span></th>
+              {hourly.map(({ time, humidity }) => <td key={time}>{formatReading(humidity, '')}</td>)}
+            </tr>
+            <tr className="hourly-wind">
+              <th scope="row">바람 <span className="hourly-unit">m/s</span></th>
+              {hourly.map(({ time, windSpeed, windDirection }) => (
+                <td key={time}>
+                  <span className="hourly-wind-reading">
+                    {windDirection !== null && windSpeed !== null && windSpeed > 0 && (
+                      <Navigation2
+                        size={15}
+                        fill="currentColor"
+                        strokeWidth={1.4}
+                        role="img"
+                        aria-label={`${formatWindDirection(windDirection)}풍`}
+                        style={{ transform: `rotate(${windDirection + 180}deg)` }}
+                      />
+                    )}
+                    <span>{formatReading(windSpeed, '')}</span>
+                  </span>
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+        {dayBoundary >= 0 && (
+          <span
+            className="hourly-day-divider"
+            style={{ insetInlineStart: `calc(var(--forecast-label-width) + ${dayBoundary} * var(--forecast-hour-width))` }}
+            aria-hidden="true"
+          />
+        )}
+      </div>
+    </section>
+  )
+}
+
+type ForecastState =
+  | { status: 'loading' }
+  | { status: 'success'; forecast: WeatherForecast }
+  | { status: 'error' }
+
+function ForecastSections({ position, currentTime }: { position: WeatherPosition | null; currentTime: Date }) {
+  const [state, setState] = useState<ForecastState>({ status: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+  const forecastHour = Math.floor(currentTime.getTime() / millisecondsPerHour)
+  const grid = position?.grid
+  const areaNo = position?.areaNo
+
+  useEffect(() => {
+    if (!grid) return
+    const controller = new AbortController()
+    const params = new URLSearchParams({ nx: String(grid.nx), ny: String(grid.ny) })
+    if (areaNo) params.set('areaNo', areaNo)
+
+    async function loadForecast() {
+      try {
+        const response = await fetch(`/api/weather/forecast?${params}`, { signal: controller.signal })
+        if (!response.ok) throw new Error('Forecast request failed')
+        const forecast: WeatherForecast = await response.json()
+        if (!controller.signal.aborted) setState({ status: 'success', forecast })
+      } catch {
+        if (!controller.signal.aborted) setState({ status: 'error' })
+      }
+    }
+
+    void loadForecast()
+    return () => controller.abort()
+  }, [grid, areaNo, forecastHour, attempt])
+
+  function retryForecast() {
+    setAttempt((previous) => previous + 1)
+  }
+
+  if (state.status === 'success' && position) {
+    return (
+      <>
+        <HourlyForecast forecast={state.forecast} position={position} currentTime={currentTime} />
+        <WeeklyForecast forecast={state.forecast} currentTime={currentTime} onRetry={retryForecast} />
+      </>
+    )
+  }
+
+  return (
+    <section className="weather-forecast" aria-labelledby="forecast-status-title">
+      <h2 id="forecast-status-title">시간별·주간 예보</h2>
+      {state.status === 'error' ? (
+        <div className="forecast-notice">
+          <p role="alert">예보를 불러오지 못했어요.</p>
+          <button className="weather-retry" type="button" onClick={() => {
+            setState({ status: 'loading' })
+            retryForecast()
+          }}>예보 다시 시도</button>
+        </div>
+      ) : <p className="forecast-notice" role="status">예보를 불러오고 있어요.</p>}
+    </section>
   )
 }
 
@@ -451,167 +871,21 @@ export default function WeatherPanel({ position, fallbackAttempt }: {
   fallbackAttempt: number
 }) {
   const [elapsedMinutes, setElapsedMinutes] = useState(readElapsedMinutes)
-  const { scrollRef: forecastScroll, canScrollLeft, canScrollRight } = useForecastScroll()
 
   useEffect(() => {
     const timer = window.setInterval(() => setElapsedMinutes(readElapsedMinutes()), 15_000)
     return () => window.clearInterval(timer)
   }, [])
 
-  function moveForecast(direction: number) {
-    const scroller = forecastScroll.current
-    if (!scroller) return
-    const pinnedColumnWidth = scroller.querySelector('th')?.offsetWidth ?? 0
-    scroller.scrollBy({ left: direction * (scroller.clientWidth - pinnedColumnWidth) })
-  }
-
   const currentTime = new Date(elapsedMinutes * millisecondsPerMinute)
-  const currentHour = Number(koreanTime.format(currentTime).slice(0, 2))
-  const gridKey = position ? `${position.grid.nx},${position.grid.ny}:${fallbackAttempt}` : 'waiting-for-location'
-  const forecast = [
-    ...sampleHourlyWeather.slice(currentHour),
-    ...sampleHourlyWeather.slice(0, currentHour),
-  ].map((entry, index) => ({
-    ...entry,
-    timeLabel: `${String(entry.hour).padStart(2, '0')}시`,
-    nextDay: currentHour + index >= 24,
-  }))
-  const nextDayIndex = forecast.findIndex(({ nextDay }) => nextDay)
-  const temperatures = forecast.map(({ temperature }) => temperature)
-  const minimumTemperature = Math.min(...temperatures)
-  const temperatureRange = Math.max(1, Math.max(...temperatures) - minimumTemperature)
-  const graphWidth = forecast.length * graphColumnWidth
-  const temperaturePoints = temperatures.map((temperature, index) => ({
-    x: (index + .5) * graphColumnWidth,
-    y: graphBottom - (temperature - minimumTemperature) / temperatureRange * (graphBottom - graphTop),
-  }))
-  const firstPoint = temperaturePoints[0]
-  const temperatureCurve = temperaturePoints.slice(1).map((point, index) => {
-    const previous = temperaturePoints[index]
-    const midpoint = (previous.x + point.x) / 2
-    return `C ${midpoint},${previous.y} ${midpoint},${point.y} ${point.x},${point.y}`
-  }).join(' ')
-  const temperatureArea = `M 0,${firstPoint.y} H ${firstPoint.x} ${temperatureCurve} H ${graphWidth} V ${graphHeight} H 0 Z`
+  const gridKey = position
+    ? `${position.grid.nx},${position.grid.ny}:${position.areaNo ?? ''}:${fallbackAttempt}`
+    : 'waiting-for-location'
 
   return (
     <section className="weather-card" aria-label="오늘 날씨 상세">
-      <CurrentWeatherCard key={gridKey} position={position} currentTime={currentTime} />
-
-      <div className="weather-forecast">
-        <div className="forecast-heading">
-          <h2 id="hourly-weather-title">시간별 예보</h2>
-          <span className="sample-label">예시 예보</span>
-          <ForecastInfo />
-        </div>
-        <ForecastScrollControls scrollerId="hourly-weather-scroll" unit="시간대" canScrollLeft={canScrollLeft} canScrollRight={canScrollRight} onMove={moveForecast} />
-        <div className="weather-hourly-scroll" id="hourly-weather-scroll" ref={forecastScroll} role="region" aria-labelledby="hourly-weather-title" tabIndex={0}>
-          <table
-            className="weather-hourly"
-            aria-labelledby="hourly-weather-title"
-            style={{ width: `calc(var(--forecast-label-width) + ${forecast.length} * var(--forecast-hour-width))` }}
-          >
-            <colgroup>
-              <col className="forecast-label-column" />
-              <col className="forecast-hour-column" span={forecast.length} />
-            </colgroup>
-            <thead>
-              <tr>
-                <th scope="col">시각</th>
-                {forecast.map(({ hour, timeLabel, nextDay }) => {
-                  const sunEvent = sampleSunEvents.find(({ time }) => Number(time.slice(0, 2)) === hour)
-                  const columnLabel = `${nextDay ? '내일' : '오늘'} ${timeLabel}`
-                  return (
-                    <th
-                      id={`forecast-hour-${hour}`}
-                      scope="col"
-                      className={nextDay ? 'hourly-next-day' : undefined}
-                      aria-label={sunEvent ? `${columnLabel}, ${sunEvent.label} ${sunEvent.time}` : columnLabel}
-                      key={hour}
-                    >
-                      {nextDay && hour === 0 && <span className="hourly-day-label">내일</span>}
-                      {sunEvent && (
-                        <span className="hourly-sun-event">
-                          {sunEvent.label}{' '}<time dateTime={sunEvent.time}>{sunEvent.time}</time>
-                        </span>
-                      )}
-                      {timeLabel}
-                    </th>
-                  )
-                })}
-              </tr>
-            </thead>
-            <tbody>
-              <tr className="hourly-sky-row">
-                <th scope="row" aria-label="날씨" />
-                {forecast.map(({ hour, sky, rainfall }) => (
-                  <td key={hour}>
-                    <WeatherIcon sky={rainfall > 0 ? 'rain' : sky} className="hourly-sky-icon" />
-                  </td>
-                ))}
-              </tr>
-              <tr>
-                <th id="hourly-temperature-label" scope="row" rowSpan={2} aria-label="기온" />
-                <td className="hourly-temperature-plot" colSpan={forecast.length}>
-                  <svg viewBox={`0 0 ${graphWidth} ${graphHeight}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                    <defs>
-                      <linearGradient id="hourly-temperature-fill" x2="0" y2={graphHeight} gradientUnits="userSpaceOnUse">
-                        <stop offset="45%" stopColor="#c4e4fa" />
-                        <stop offset="100%" stopColor="#e9f6ff" stopOpacity="0" />
-                      </linearGradient>
-                    </defs>
-                    <path d={temperatureArea} fill="url(#hourly-temperature-fill)" />
-                  </svg>
-                </td>
-              </tr>
-              <tr className="hourly-temperature">
-                {forecast.map(({ hour, temperature }) => (
-                  <td key={hour} headers={`hourly-temperature-label forecast-hour-${hour}`}>{temperature}°</td>
-                ))}
-              </tr>
-              <tr className="hourly-rain-chance">
-                <th scope="row">강수확률</th>
-                {forecast.map(({ hour, rainChance }) => <td key={hour}>{rainChance}%</td>)}
-              </tr>
-              <tr>
-                <th scope="row">강수량 <span className="hourly-unit">mm</span></th>
-                {forecast.map(({ hour, rainfall }) => <td key={hour}>{rainfall}</td>)}
-              </tr>
-              <tr className="hourly-humidity">
-                <th scope="row">습도 <span className="hourly-unit">%</span></th>
-                {forecast.map(({ hour, humidity }) => <td key={hour}>{humidity}</td>)}
-              </tr>
-              <tr className="hourly-wind">
-                <th scope="row">바람 <span className="hourly-unit">m/s</span></th>
-                {forecast.map(({ hour, wind, windDirection }) => (
-                  <td key={hour}>
-                    <span className="hourly-wind-reading">
-                      <Navigation2
-                        size={15}
-                        fill="currentColor"
-                        strokeWidth={1.4}
-                        role="img"
-                        aria-label={`${windDirection}풍`}
-                        style={{ transform: `rotate(${windBearings[windDirection] + 180}deg)` }}
-                      >
-                        <title>{windDirection}풍</title>
-                      </Navigation2>
-                      <span>{wind}</span>
-                    </span>
-                  </td>
-                ))}
-              </tr>
-            </tbody>
-          </table>
-          {nextDayIndex >= 0 && (
-            <span
-              className="hourly-day-divider"
-              style={{ insetInlineStart: `calc(var(--forecast-label-width) + ${nextDayIndex} * var(--forecast-hour-width))` }}
-              aria-hidden="true"
-            />
-          )}
-        </div>
-      </div>
-      <WeeklyForecast currentTime={currentTime} />
+      <CurrentWeatherCard key={`current:${gridKey}`} position={position} currentTime={currentTime} />
+      <ForecastSections key={`forecast:${gridKey}`} position={position} currentTime={currentTime} />
     </section>
   )
 }

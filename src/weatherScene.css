@@ -57,7 +57,7 @@
   --weather-snow-icon: #24567b;
 }
 
-.weather-summary[data-sky] :is(.weather-date, .weather-details, .weather-source, .weather-rain-chance svg) {
+.weather-summary[data-sky] :is(.weather-date, .weather-details, .weather-range, .weather-rain-chance svg) {
   color: var(--weather-secondary);
 }
 

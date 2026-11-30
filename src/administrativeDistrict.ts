@@ -4,11 +4,13 @@ type District = [name: string, boundaries: Boundary[]]
 
 const coordinateScale = 100_000
 const boundaryFile = new URL('./assets/administrative-districts.bin', import.meta.url)
+const areaCodesFile = new URL('./assets/administrative-district-codes.bin', import.meta.url)
 let districtsRequest: Promise<District[]> | undefined
+let areaCodesRequest: Promise<Record<string, string>> | undefined
 
-async function loadDistricts(): Promise<District[]> {
-  const response = await fetch(boundaryFile, { signal: AbortSignal.timeout(12_000) })
-  if (!response.ok || !response.body) throw new Error('행정동 경계를 불러오지 못했어요.')
+async function loadDistrictData<T>(file: URL): Promise<T> {
+  const response = await fetch(file, { signal: AbortSignal.timeout(12_000) })
+  if (!response.ok || !response.body) throw new Error('행정동 자료를 불러오지 못했어요.')
 
   const data = response.body.pipeThrough(new DecompressionStream('gzip'))
   return new Response(data).json()
@@ -34,12 +36,16 @@ function containsPoint(ring: Ring, x: number, y: number) {
 }
 
 export async function findAdministrativeDistrict(latitude: number, longitude: number) {
-  districtsRequest ??= loadDistricts().catch((error) => {
+  districtsRequest ??= loadDistrictData<District[]>(boundaryFile).catch((error) => {
     districtsRequest = undefined
     throw error
   })
+  areaCodesRequest ??= loadDistrictData<Record<string, string>>(areaCodesFile).catch(() => {
+    areaCodesRequest = undefined
+    return {}
+  })
 
-  const districts = await districtsRequest
+  const [districts, areaCodes] = await Promise.all([districtsRequest, areaCodesRequest])
   const x = longitude * coordinateScale
   const y = latitude * coordinateScale
 
@@ -48,5 +54,7 @@ export async function findAdministrativeDistrict(latitude: number, longitude: nu
     && containsPoint(outer, x, y) && !holes.some((hole) => containsPoint(hole, x, y))
   )))
 
-  return district?.[0]
+  if (!district) return undefined
+  const [name] = district
+  return { name, areaNo: areaCodes[name] }
 }

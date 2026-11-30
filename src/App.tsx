@@ -94,14 +94,16 @@ export default function App() {
         return
       }
 
-      const district = await findAdministrativeDistrict(latitude, longitude).catch(() => '현재 위치')
+      const district = await findAdministrativeDistrict(latitude, longitude).catch(() => ({
+        name: '현재 위치', areaNo: undefined,
+      }))
       if (request !== locationRequest.current) return
       if (!district) {
         showRegionFallback('현재 위치의 행정구역을 찾지 못해 선택한 지역의 날씨를 보여드려요.')
         return
       }
 
-      setLocation({ ...position, district })
+      setLocation({ ...position, district: district.name, areaNo: district.areaNo })
       setLocating(false)
     }, () => showRegionFallback(), { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 })
   }, [])

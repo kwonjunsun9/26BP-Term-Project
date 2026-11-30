@@ -1,27 +1,49 @@
-import { getKmaTimes, toCurrentWeather } from './kmaWeatherAdapter.mjs'
+import { createEnvironmentalWeather } from './environmentalWeather.mjs'
+import { getWeatherForecast } from './kmaForecast.mjs'
+import { getKmaTimes, toCurrentWeather, toDailyTemperatures } from './kmaWeatherAdapter.mjs'
 
-const endpoint = 'https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/'
+const villageService = 'VilageFcstInfoService_2.0'
+const midTermService = 'MidFcstInfoService'
 const cacheDuration = 120_000
-const cacheLimit = 256
+const forecastPageSize = 1000
 
-async function requestItems(fetchImpl, serviceKey, operation, { nx, ny }, times, numOfRows) {
-  for (const time of times) {
-    const url = new URL(operation, endpoint)
-    url.search = new URLSearchParams({
-      serviceKey, ...time, nx, ny, dataType: 'JSON', pageNo: '1', numOfRows,
+async function requestPage(fetchImpl, serviceKey, service, operation, params) {
+  const url = new URL(`https://apis.data.go.kr/1360000/${service}/${operation}`)
+  url.search = new URLSearchParams({ serviceKey, dataType: 'JSON', pageNo: '1', ...params })
+  const response = await fetchImpl(url, { signal: AbortSignal.timeout(5_000), redirect: 'error' })
+  if (!response.ok) throw new Error('KMA request failed')
+
+  const { response: payload } = await response.json()
+  const code = payload?.header?.resultCode
+  if (code === '03') return { items: [], pages: 1 }
+  const body = payload?.body
+  const items = body?.items?.item
+  if (code !== '00' || !Array.isArray(items)) throw new Error('Invalid KMA response')
+  const perPage = Number(body.numOfRows) || items.length
+  const pages = perPage ? Math.ceil(Number(body.totalCount) / perPage) : 1
+  return { items, pages: Number.isFinite(pages) ? pages : 1 }
+}
+
+function createRequestCache(now, ttl, capacity) {
+  const entries = new Map()
+  return (key, load) => {
+    const cached = entries.get(key)
+    if (cached && cached.expiresAt > now()) return { promise: cached.promise, hit: cached.ready }
+    entries.delete(key)
+    if (entries.size >= capacity) entries.delete(entries.keys().next().value)
+
+    const entry = { ready: false, expiresAt: Infinity }
+    entry.promise = Promise.resolve().then(load).then((value) => {
+      entry.expiresAt = now() + ttl
+      entry.ready = true
+      return value
+    }).catch((error) => {
+      if (entries.get(key) === entry) entries.delete(key)
+      throw error
     })
-    const response = await fetchImpl(url, { signal: AbortSignal.timeout(5_000), redirect: 'error' })
-    if (!response.ok) throw new Error('KMA request failed')
-
-    const { response: payload } = await response.json()
-    const code = payload?.header?.resultCode
-    if (code === '03') continue
-    const items = payload?.body?.items?.item
-    if (code !== '00' || !Array.isArray(items)) throw new Error('Invalid KMA response')
-    if (items.length) return items
+    entries.set(key, entry)
+    return { promise: entry.promise, hit: false }
   }
-
-  return []
 }
 
 function sendJson(res, status, data) {
@@ -38,22 +60,81 @@ export function createWeatherMiddleware({ serviceKey, fetchImpl = fetch, now = D
       // URLSearchParams can also encode keys supplied as raw text.
     }
   }
-  const cache = new Map()
-  const pending = new Map()
+  const cacheWeather = createRequestCache(now, cacheDuration, 256)
+  const cacheShortPage = createRequestCache(now, cacheDuration, 64)
+  const cacheMid = createRequestCache(now, cacheDuration, 64)
+  const { getAirQuality, getUvIndex } = createEnvironmentalWeather(fetchImpl, now)
+
+  async function loadObservations(grid, releases) {
+    for (const release of releases) {
+      const { items } = await requestPage(fetchImpl, key, villageService, 'getUltraSrtNcst', {
+        ...grid, ...release, numOfRows: '10',
+      })
+      if (items.length) return items
+    }
+    return []
+  }
+
+  async function loadShort(grid, releases, allPages = false) {
+    for (const release of releases) {
+      const loadPage = (pageNo) => cacheShortPage(
+        `${grid.nx},${grid.ny},${release.base_date},${release.base_time},${pageNo}`,
+        () => requestPage(fetchImpl, key, villageService, 'getVilageFcst', {
+          ...grid, ...release, numOfRows: String(forecastPageSize), pageNo: String(pageNo),
+        }),
+      ).promise
+      const first = await loadPage(1)
+      if (!first.items.length) continue
+      if (!allPages || first.pages <= 1) return first.items
+
+      const items = [...first.items]
+      for (let page = 2; page <= first.pages; page++) {
+        const additional = await loadPage(page).catch(() => null)
+        if (!additional?.items.length) break
+        items.push(...additional.items)
+      }
+      return items
+    }
+    return []
+  }
+
+  function loadMid(operation, regId, tmFc) {
+    return cacheMid(`${operation},${regId},${tmFc}`, async () => {
+      const { items } = await requestPage(fetchImpl, key, midTermService, operation, { regId, tmFc, numOfRows: '10' })
+      return items
+    }).promise
+  }
 
   async function getWeather(grid, timestamp) {
-    const { observations, forecasts, nextHour } = getKmaTimes(timestamp)
-    const [observed, forecast] = await Promise.all([
-      requestItems(fetchImpl, key, 'getUltraSrtNcst', grid, observations, '10'),
-      requestItems(fetchImpl, key, 'getVilageFcst', grid, forecasts, '100'),
+    const { observations, forecasts, dailyForecasts, today, nextHour } = getKmaTimes(timestamp)
+    const [observed, forecast, airQuality] = await Promise.all([
+      loadObservations(grid, observations),
+      loadShort(grid, forecasts),
+      getAirQuality(key, grid),
     ])
     if (!observed.length) throw new Error('No KMA observations')
-    return toCurrentWeather(observed, forecast, nextHour)
+
+    let { low, high } = toDailyTemperatures(forecast, today)
+    const usedRelease = forecast[0]
+    // The current release can omit extrema for hours that have already passed.
+    for (const release of dailyForecasts) {
+      if (low !== null && high !== null) break
+      if (release.base_date === usedRelease?.baseDate && release.base_time === usedRelease?.baseTime) continue
+
+      const earlier = await loadShort(grid, [release]).catch(() => null)
+      if (!earlier) break
+      const earlierTemperatures = toDailyTemperatures(earlier, today)
+      low ??= earlierTemperatures.low
+      high ??= earlierTemperatures.high
+    }
+
+    return { ...toCurrentWeather(observed, forecast, nextHour), low, high, airQuality }
   }
 
   return async function weatherMiddleware(req, res, next) {
     const url = new URL(req.url, 'http://localhost')
-    if (url.pathname !== '/api/weather/current') return next()
+    const isForecast = url.pathname === '/api/weather/forecast'
+    if (url.pathname !== '/api/weather/current' && !isForecast) return next()
     if (req.method !== 'GET') {
       res.setHeader('Allow', 'GET')
       return sendJson(res, 405, { error: 'GET 요청만 지원합니다.' })
@@ -68,30 +149,20 @@ export function createWeatherMiddleware({ serviceKey, fetchImpl = fetch, now = D
     }
     if (!key) return sendJson(res, 503, { error: '기상청 API 키가 설정되지 않았어요.' })
 
-    const gridKey = `${nx},${ny}`
+    const grid = { nx, ny }
     const timestamp = now()
-    const cached = cache.get(gridKey)
-    if (cached && cached.expiresAt > timestamp) {
-      res.setHeader('X-Weather-Cache', 'HIT')
-      return sendJson(res, 200, cached.weather)
-    }
-    cache.delete(gridKey)
+    const rawArea = url.searchParams.get('areaNo')
+    const areaNo = /^\d{10}$/.test(rawArea) ? rawArea : null
 
     try {
-      let request = pending.get(gridKey)
-      if (!request) {
-        request = getWeather({ nx, ny }, timestamp).then((weather) => {
-          if (cache.size >= cacheLimit) cache.delete(cache.keys().next().value)
-          cache.set(gridKey, { weather, expiresAt: now() + cacheDuration })
-          return weather
-        }).finally(() => pending.delete(gridKey))
-        pending.set(gridKey, request)
-      }
-      const weather = await request
-      res.setHeader('X-Weather-Cache', 'MISS')
-      return sendJson(res, 200, weather)
+      if (isForecast) return sendJson(res, 200, await getWeatherForecast(grid, areaNo, timestamp, loadShort, loadMid))
+
+      const { promise, hit } = cacheWeather(`${nx},${ny}`, () => getWeather(grid, timestamp))
+      const [weather, uvIndex] = await Promise.all([promise, getUvIndex(key, areaNo, timestamp)])
+      res.setHeader('X-Weather-Cache', hit ? 'HIT' : 'MISS')
+      return sendJson(res, 200, { ...weather, uvIndex })
     } catch {
-      return sendJson(res, 502, { error: '기상청 날씨를 불러오지 못했어요.' })
+      return sendJson(res, 502, { error: isForecast ? '기상청 예보를 불러오지 못했어요.' : '기상청 날씨를 불러오지 못했어요.' })
     }
   }
 }
