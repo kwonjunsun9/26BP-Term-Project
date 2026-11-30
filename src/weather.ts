@@ -78,24 +78,24 @@ export function toWeatherPosition(latitude: number, longitude: number): WeatherP
   return { latitude, longitude, grid }
 }
 
-function regionPosition(latitude: number, longitude: number, areaNo: string): WeatherPosition {
+function regionPosition(latitude: number, longitude: number, areaNo: string, district: string) {
   const position = toWeatherPosition(latitude, longitude)
   if (!position) throw new Error('A listed region is outside the KMA forecast grid')
-  return { ...position, areaNo }
+  return { ...position, areaNo, district }
 }
 
-// Representative city and provincial offices in the KMA village forecast grid.
+// Presets show the city and district of their representative office.
 export const weatherRegions = {
-  서울: regionPosition(37.5666, 126.9784, '1114055000'),
-  인천: regionPosition(37.4563, 126.7052, '2820051000'),
-  수원: regionPosition(37.2636, 127.0286, '4111573000'),
-  대전: regionPosition(36.3504, 127.3845, '3017063000'),
-  전주: regionPosition(35.8242, 127.1480, '5211160500'),
-  광주: regionPosition(35.1595, 126.8526, '1224074500'),
-  대구: regionPosition(35.8714, 128.6014, '2711051700'),
-  울산: regionPosition(35.5389, 129.3114, '3114051000'),
-  부산: regionPosition(35.1796, 129.0756, '2647069000'),
-  제주: regionPosition(33.4996, 126.5312, '5011054000'),
+  서울: regionPosition(37.5666, 126.9784, '1114055000', '서울특별시 중구'),
+  인천: regionPosition(37.4563, 126.7052, '2820051000', '인천광역시 남동구'),
+  수원: regionPosition(37.2636, 127.0286, '4111573000', '수원시 팔달구'),
+  대전: regionPosition(36.3504, 127.3845, '3017063000', '대전광역시 서구'),
+  전주: regionPosition(35.8242, 127.1480, '5211160500', '전주시 완산구'),
+  광주: regionPosition(35.1595, 126.8526, '1224074500', '전남광주통합특별시 서구'),
+  대구: regionPosition(35.8714, 128.6014, '2711051700', '대구광역시 중구'),
+  울산: regionPosition(35.5389, 129.3114, '3114051000', '울산광역시 남구'),
+  부산: regionPosition(35.1796, 129.0756, '2647069000', '부산광역시 연제구'),
+  제주: regionPosition(33.4996, 126.5312, '5011054000', '제주시'),
 }
 
 export type WeatherRegion = keyof typeof weatherRegions

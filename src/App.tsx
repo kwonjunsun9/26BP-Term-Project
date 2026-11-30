@@ -137,8 +137,8 @@ export default function App() {
     }
   }
 
-  const locationName = location?.district ?? selectedRegion
-  const weatherPosition = locating || checkingPermission ? null : location ?? weatherRegions[selectedRegion]
+  const displayedLocation = location ?? weatherRegions[selectedRegion]
+  const weatherPosition = locating || checkingPermission ? null : displayedLocation
 
   return (
     <>
@@ -164,7 +164,7 @@ export default function App() {
           <>
             <div className="page-heading weather-heading">
               <div className="page-title-group">
-                <h1 id="page-title">{locationName}</h1>
+                <h1 id="page-title">{displayedLocation.district}</h1>
                 <button
                   className="locate-button"
                   type="button"
@@ -200,7 +200,7 @@ export default function App() {
             </div>
 
             <WeatherPanel position={weatherPosition} fallbackAttempt={fallbackAttempt} />
-            {location && location.district !== '현재 위치' && (
+            {displayedLocation.district !== '현재 위치' && (
               <p className="location-credit">
                 행정동 경계 <a href="https://sgis.kostat.go.kr">SGIS</a> (공공누리 제1유형) ·{' '}
                 <a href="https://github.com/vuski/admdongkor">vuski/admdongkor</a> ·{' '}
