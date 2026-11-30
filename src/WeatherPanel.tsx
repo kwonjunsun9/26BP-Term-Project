@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import type { ComponentProps } from 'react'
 import { ChevronLeft, ChevronRight, Info, Navigation2, Umbrella, X } from 'lucide-react'
 import { isDaylight } from './weather'
 import type { CurrentWeather, DustReading, HourlyForecastPoint, WeatherForecast, WeatherPosition, WeatherSky } from './weather'
@@ -84,6 +85,16 @@ function WeatherIcon({ sky, className, decorative = false }: {
   )
 }
 
+function WeatherInfoButton(props: Pick<
+  ComponentProps<'button'>, 'ref' | 'aria-label' | 'aria-expanded' | 'aria-controls' | 'onClick'
+>) {
+  return (
+    <button {...props} type="button" className="weather-info-button">
+      <Info size={17} aria-hidden="true" />
+    </button>
+  )
+}
+
 function ForecastInfo({ kind, sources, currentTime }: {
   kind: 'hourly' | 'weekly'
   sources: WeatherForecast['sources']
@@ -110,17 +121,13 @@ function ForecastInfo({ kind, sources, currentTime }: {
         closeGuide()
       }
     }}>
-      <button
-        type="button"
-        className="forecast-info-button"
+      <WeatherInfoButton
         ref={buttonRef}
         aria-label="날씨 아이콘과 출처 안내"
         aria-expanded={isOpen}
         aria-controls={guideId}
         onClick={() => setIsOpen((open) => !open)}
-      >
-        <Info size={17} aria-hidden="true" />
-      </button>
+      />
       <section id={guideId} className="forecast-icon-guide" ref={guideRef} aria-labelledby={`${guideId}-title`} hidden={!isOpen}>
         <div className="forecast-icon-guide-heading">
           <h3 id={`${guideId}-title`}>날씨 아이콘</h3>
@@ -139,14 +146,14 @@ function ForecastInfo({ kind, sources, currentTime }: {
         </ul>
         <div className="forecast-icon-guide-source">
           <p>
-            <a href="https://www.data.go.kr/data/15084084/openapi.do">기상청 단기예보</a>
+            <a href="https://www.weather.go.kr/">기상청 단기예보</a>
             {sources.short && <> · <WeatherSourceTime timestamp={sources.short} today={currentTime} /> 발표</>}
           </p>
           {kind === 'hourly' ? (
             <p>일출·일몰은 위치를 기준으로 계산한 시각입니다.</p>
           ) : (
             <>
-              <p><a href="https://www.data.go.kr/data/15059468/openapi.do">기상청 중기예보</a></p>
+              <p><a href="https://www.weather.go.kr/">기상청 중기예보</a></p>
               {sources.land && (
                 <p>날씨 {sources.land.name} · <WeatherSourceTime timestamp={sources.land.issuedAt} today={currentTime} /> 발표</p>
               )}
@@ -435,17 +442,13 @@ function WeatherSourceInfo({ observedAt, forecastAt, airQuality, currentTime }: 
 
   return (
     <div className="weather-source-info" ref={sourceRef}>
-      <button
-        type="button"
-        className="weather-source-button"
+      <WeatherInfoButton
         ref={buttonRef}
         aria-label="데이터 출처"
         aria-controls={popupId}
         aria-expanded={isOpen}
         onClick={() => setIsOpen((open) => !open)}
-      >
-        <Info size={18} aria-hidden="true" />
-      </button>
+      />
       <section
         id={popupId}
         className="weather-source-popup"
@@ -456,7 +459,7 @@ function WeatherSourceInfo({ observedAt, forecastAt, airQuality, currentTime }: 
         <dl>
           <div>
             <dt>
-              <a href="https://www.data.go.kr/data/15084084/openapi.do" target="_blank" rel="noopener noreferrer">날씨 정보 - 기상청</a>
+              <a href="https://www.weather.go.kr/" target="_blank" rel="noopener noreferrer">날씨 정보 - 기상청</a>
             </dt>
             <dd>
               <WeatherSourceTime timestamp={observedAt} today={currentTime} /> 관측
@@ -466,7 +469,7 @@ function WeatherSourceInfo({ observedAt, forecastAt, airQuality, currentTime }: 
           {airQuality && (
             <div>
               <dt>
-                <a href="https://www.airkorea.or.kr/web/realSearch?pMENU_NO=97" target="_blank" rel="noopener noreferrer">미세먼지 측정 - 에어코리아</a>
+                <a href="https://www.airkorea.or.kr/" target="_blank" rel="noopener noreferrer">미세먼지 측정 - 에어코리아</a>
               </dt>
               <dd>
                 {airQuality.station} 측정소
