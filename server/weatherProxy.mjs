@@ -107,17 +107,18 @@ export function createWeatherMiddleware({ serviceKey, fetchImpl = fetch, now = D
 
   async function getWeather(grid, timestamp) {
     const { observations, forecasts, dailyForecasts, today, nextHour } = getKmaTimes(timestamp)
-    const [observed, forecast, airQuality] = await Promise.all([
+    const [observed, shortForecast, airQuality] = await Promise.all([
       loadObservations(grid, observations),
-      loadShort(grid, forecasts),
+      loadShort(grid, forecasts).catch(() => null),
       getAirQuality(key, grid),
     ])
     if (!observed.length) throw new Error('No KMA observations')
 
+    const forecast = shortForecast ?? []
     let { low, high } = toDailyTemperatures(forecast, today)
     const usedRelease = forecast[0]
     // The current release can omit extrema for hours that have already passed.
-    for (const release of dailyForecasts) {
+    for (const release of shortForecast === null ? [] : dailyForecasts) {
       if (low !== null && high !== null) break
       if (release.base_date === usedRelease?.baseDate && release.base_time === usedRelease?.baseTime) continue
 

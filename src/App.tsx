@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   BookOpen, ChevronDown, CloudSun, LocateFixed,
-  LockKeyhole, Newspaper, Shirt, Sun,
+  LockKeyhole, Newspaper, Shirt,
 } from 'lucide-react'
 import { findAdministrativeDistrict } from './administrativeDistrict'
+import wonWordmark from './assets/won-wordmark.webp'
 import { sampleNews, sampleOutfits } from './sampleData'
 import WeatherPanel from './WeatherPanel'
 import { isWeatherRegion, toWeatherPosition, weatherRegions } from './weather'
 import type { WeatherPosition, WeatherRegion } from './weather'
 
 const pages = [
-  { id: 'weather', label: '날씨', Icon: CloudSun },
-  { id: 'outfit', label: '옷차림', Icon: Shirt },
-  { id: 'news', label: '뉴스', Icon: Newspaper },
+  { id: 'weather', label: 'Weather', Icon: CloudSun },
+  { id: 'outfit', label: 'Outfit', Icon: Shirt },
+  { id: 'news', label: 'News', Icon: Newspaper },
 ] as const
 
 function readRoute() {
@@ -144,17 +145,19 @@ export default function App() {
     <>
       <header className="app-header">
         <div className="header-inner container">
-          <a className="brand" href="#weather">
-            <span className="brand-icon"><Sun size={21} aria-hidden="true" /></span>
-            오늘뭐입지?
+          <a className="brand" href="#weather" aria-label="WON" lang="en" translate="no">
+            <img className="brand-wordmark" src={wonWordmark} width={696} height={258} alt="" />
           </a>
           <nav className="navigation" aria-label="주 메뉴">
             {pages.map(({ id, label, Icon }) => (
-              <a key={id} href={`#${id}`} aria-current={page === id ? 'page' : undefined}>
-                <Icon size={20} aria-hidden="true" />
+              <a key={id} href={`#${id}`} lang="en" aria-current={page === id ? 'page' : undefined}>
+                <Icon aria-hidden="true" />
                 {label}
               </a>
             ))}
+            <a className="profile-link" href="#records" aria-label="Login" title="Login" lang="en">
+              <span className="profile-mark" aria-hidden="true" />
+            </a>
           </nav>
         </div>
       </header>
