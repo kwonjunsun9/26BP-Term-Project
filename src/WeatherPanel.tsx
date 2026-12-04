@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Info, Navigation2, Umbrella, X } from 'lucid
 import { isDaylight } from './weather'
 import type { CurrentWeather, DustReading, HourlyForecastPoint, WeatherForecast, WeatherPosition, WeatherSky } from './weather'
 import WeatherScene from './WeatherScene'
+import type { PointerEvent as ReactPointerEvent } from 'react'
 
 const sunColor = 'var(--weather-sun-icon, #c98218)'
 const sunShape = (
@@ -669,6 +670,48 @@ function HourlyForecast({ forecast, position, currentTime }: {
   currentTime: Date
 }) {
   const { scrollRef, canScrollLeft, canScrollRight } = useForecastScroll()
+  const drag = useRef<{ pointerId: number; startX: number; startY: number; startScroll: number } | null>(null)
+
+  function startDrag(event: ReactPointerEvent<HTMLElement>) {
+    const scroller = scrollRef.current
+    if (!scroller || scroller.scrollWidth <= scroller.clientWidth || !event.isPrimary || event.button !== 0) return
+    if (!(event.target instanceof Element) || event.target.closest('button, a, .forecast-icon-guide')) return
+
+    if (event.pointerType === 'mouse') {
+      if (!scroller.contains(event.target)) return
+      event.preventDefault()
+      scroller.focus({ preventScroll: true })
+      scroller.dataset.dragging = ''
+    }
+
+    const { pointerId, clientX, clientY } = event
+    drag.current = { pointerId, startX: clientX, startY: clientY, startScroll: scroller.scrollLeft }
+    event.currentTarget.setPointerCapture(pointerId)
+  }
+
+  function dragForecast(event: ReactPointerEvent<HTMLElement>) {
+    const scroller = scrollRef.current
+    const active = drag.current
+    if (!scroller || !active || active.pointerId !== event.pointerId) return
+
+    const dx = active.startX - event.clientX
+    const dy = active.startY - event.clientY
+    if (!scroller.hasAttribute('data-dragging')) {
+      if (Math.abs(dx) < Math.max(8, 1.3 * Math.abs(dy))) return
+      scroller.dataset.dragging = ''
+    }
+    scroller.scrollLeft = active.startScroll + dx
+  }
+
+  function finishDrag(event: ReactPointerEvent<HTMLElement>) {
+    if (drag.current?.pointerId !== event.pointerId) return
+    drag.current = null
+    const scroller = scrollRef.current
+    if (!scroller?.hasAttribute('data-dragging')) return
+    const left = scroller.scrollLeft
+    delete scroller.dataset.dragging
+    scroller.scrollTo({ left })
+  }
 
   function moveForecast(direction: number) {
     const scroller = scrollRef.current
@@ -691,13 +734,29 @@ function HourlyForecast({ forecast, position, currentTime }: {
   const areas = temperatureAreas(forecast.hourly)
 
   return (
-    <section className="weather-forecast" aria-labelledby="hourly-weather-title">
+    <section
+      className="weather-forecast"
+      aria-labelledby="hourly-weather-title"
+      data-hourly-swipe=""
+      onPointerDown={startDrag}
+      onPointerMove={dragForecast}
+      onPointerUp={finishDrag}
+      onPointerCancel={finishDrag}
+      onLostPointerCapture={finishDrag}
+    >
       <div className="forecast-heading">
         <h2 id="hourly-weather-title">시간별 예보</h2>
         <ForecastInfo kind="hourly" sources={forecast.sources} currentTime={currentTime} />
       </div>
       <ForecastScrollControls scrollerId="hourly-weather-scroll" unit="시간대" canScrollLeft={canScrollLeft} canScrollRight={canScrollRight} onMove={moveForecast} />
-      <div className="weather-hourly-scroll" id="hourly-weather-scroll" ref={scrollRef} role="region" aria-labelledby="hourly-weather-title" tabIndex={0}>
+      <div
+        className="weather-hourly-scroll"
+        id="hourly-weather-scroll"
+        ref={scrollRef}
+        role="region"
+        aria-labelledby="hourly-weather-title"
+        tabIndex={0}
+      >
         <table
           className="weather-hourly"
           aria-labelledby="hourly-weather-title"

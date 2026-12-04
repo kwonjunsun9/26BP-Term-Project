@@ -5,9 +5,11 @@ import {
 } from 'lucide-react'
 import { findAdministrativeDistrict } from './administrativeDistrict'
 import wonWordmark from './assets/won-wordmark.webp'
+import LoginMenu from './LoginMenu'
 import { sampleNews, sampleOutfits } from './sampleData'
 import WeatherPanel from './WeatherPanel'
 import { isWeatherRegion, toWeatherPosition, weatherRegions } from './weather'
+import type { TouchEvent } from 'react'
 import type { WeatherPosition, WeatherRegion } from './weather'
 
 const pages = [
@@ -15,6 +17,9 @@ const pages = [
   { id: 'outfit', label: 'Outfit', Icon: Shirt },
   { id: 'news', label: 'News', Icon: Newspaper },
 ] as const
+
+type Page = (typeof pages)[number]['id']
+type SwipeDirection = 'next' | 'previous'
 
 function readRoute() {
   const hash = window.location.hash
@@ -35,7 +40,10 @@ function readSelectedRegion(): WeatherRegion {
 }
 
 export default function App() {
-  const [route, setRoute] = useState(readRoute)
+  const [{ route, swipeDirection }, setNavigation] = useState<{
+    route: ReturnType<typeof readRoute>
+    swipeDirection: SwipeDirection | null
+  }>(() => ({ route: readRoute(), swipeDirection: null }))
   const recordsOpen = route === 'records'
   const page = recordsOpen ? 'outfit' : route
   const [selectedRegion, setSelectedRegion] = useState(readSelectedRegion)
@@ -48,10 +56,15 @@ export default function App() {
   const regionSelect = useRef<HTMLSelectElement>(null)
   const main = useRef<HTMLElement>(null)
   const previousPage = useRef(page)
+  const swipeStart = useRef<{ x: number; y: number; identifier: number } | null>(null)
+  const pendingSwipe = useRef<{ page: Page; direction: SwipeDirection } | null>(null)
 
   useEffect(() => {
     function handleHashChange() {
-      setRoute(readRoute())
+      const nextRoute = readRoute()
+      const swipe = pendingSwipe.current
+      pendingSwipe.current = null
+      setNavigation({ route: nextRoute, swipeDirection: swipe?.page === nextRoute ? swipe.direction : null })
     }
 
     window.addEventListener('hashchange', handleHashChange)
@@ -64,6 +77,37 @@ export default function App() {
     main.current?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
   }, [page])
+
+  function startSwipe(event: TouchEvent<HTMLElement>) {
+    swipeStart.current = null
+    if (!window.matchMedia('(max-width: 46rem)').matches || event.touches.length !== 1) return
+    if (!(event.target instanceof Element) || event.target.closest(
+      'a, button, input, select, textarea, [data-hourly-swipe], .forecast-icon-guide, .weather-source-popup',
+    )) return
+    const forecastScroller = event.target.closest('.weekly-forecast-scroll')
+    if (forecastScroller && forecastScroller.scrollWidth > forecastScroller.clientWidth) return
+
+    const { clientX, clientY, identifier } = event.touches[0]
+    swipeStart.current = { x: clientX, y: clientY, identifier }
+  }
+
+  function endSwipe(event: TouchEvent<HTMLElement>) {
+    const start = swipeStart.current
+    swipeStart.current = null
+    const touch = event.changedTouches[0]
+    if (!start || touch?.identifier !== start.identifier || event.touches.length) return
+
+    const dx = touch.clientX - start.x
+    const dy = touch.clientY - start.y
+    if (Math.abs(dx) < 48 || Math.abs(dx) < 1.4 * Math.abs(dy)) return
+
+    const offset = dx < 0 ? 1 : -1
+    const next = pages[pages.findIndex(({ id }) => id === page) + offset]
+    if (!next) return
+
+    pendingSwipe.current = { page: next.id, direction: offset > 0 ? 'next' : 'previous' }
+    window.location.hash = next.id
+  }
 
   const requestCurrentLocation = useCallback((focusRegionOnError = true) => {
     const request = ++locationRequest.current
@@ -148,21 +192,31 @@ export default function App() {
           <a className="brand" href="#weather" aria-label="WON" lang="en" translate="no">
             <img className="brand-wordmark" src={wonWordmark} width={696} height={258} alt="" />
           </a>
-          <nav className="navigation" aria-label="주 메뉴">
-            {pages.map(({ id, label, Icon }) => (
-              <a key={id} href={`#${id}`} lang="en" aria-current={page === id ? 'page' : undefined}>
-                <Icon aria-hidden="true" />
-                {label}
-              </a>
-            ))}
-            <a className="profile-link" href="#records" aria-label="Login" title="Login" lang="en">
-              <span className="profile-mark" aria-hidden="true" />
-            </a>
-          </nav>
+          <div className="header-actions">
+            <nav className="navigation" aria-label="주 메뉴">
+              {pages.map(({ id, label, Icon }) => (
+                <a key={id} href={`#${id}`} lang="en" aria-current={page === id ? 'page' : undefined}>
+                  <span className="navigation-icon" aria-hidden="true"><Icon /></span>
+                  {label}
+                </a>
+              ))}
+            </nav>
+            <LoginMenu />
+          </div>
         </div>
       </header>
 
-      <main className={page === 'weather' ? 'container page weather-page' : 'container page'} ref={main} tabIndex={-1} aria-labelledby="page-title">
+      <main
+        key={page}
+        className={page === 'weather' ? 'container page weather-page' : 'container page'}
+        ref={main}
+        tabIndex={-1}
+        aria-labelledby="page-title"
+        data-swipe={swipeDirection ?? undefined}
+        onTouchStart={startSwipe}
+        onTouchEnd={endSwipe}
+        onTouchCancel={() => { swipeStart.current = null }}
+      >
         {page === 'weather' && (
           <>
             <div className="page-heading weather-heading">
