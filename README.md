@@ -30,6 +30,12 @@
 - 실제로 입은 옷과 체감 후기(`추웠어요`, `적당했어요`, `더웠어요`)를 등록·조회·수정·삭제할 수 있습니다. 마지막 삭제는 되돌릴 수 있습니다.
 - Firebase Security Rules를 적용해 로그인한 사용자 본인만 자신의 기록을 읽고 쓸 수 있도록 합니다.
 
+### Firebase Google 로그인
+
+1. Firebase 콘솔의 **프로젝트 설정 → 내 앱**에서 웹 앱을 등록합니다. `.env.example`의 `VITE_FIREBASE_*` 네 항목에 `apiKey`, `authDomain`, `projectId`, `appId`를 각각 넣어 `.env.local`에 추가합니다.
+2. **Authentication → Sign-in method → Google**에서 Google 제공자를 활성화하고 프로젝트 지원 이메일을 선택합니다. **Authentication → Settings → Authorized domains**에 `localhost`와 배포 시 사용할 JCloud 호스트를 추가합니다.
+3. `npm ci`와 `npm run dev`를 실행한 뒤 상단 사람 아이콘에서 **Google 로그인**을 선택합니다. JCloud에서는 같은 `VITE_FIREBASE_*` 변수를 `npm run build` 실행 환경에 설정합니다.
+
 ## 기술 스택과 배포
 
 | 구분 | 사용 기술 |

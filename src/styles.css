@@ -1,5 +1,5 @@
 :root {
-  font-family: system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  font-family: 'Pretendard Variable', system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   color: var(--ink);
   background: #f6f8fc;
   color-scheme: light;
@@ -155,7 +155,7 @@ a, button, select {
   inset-block-start: calc(100% + .5rem);
   inset-inline-end: 0;
   width: min(20rem, calc(100vw - max(1rem, env(safe-area-inset-left)) - max(1rem, env(safe-area-inset-right))));
-  padding: .8rem 1.1rem 1.1rem;
+  padding: .8rem 1.1rem 1.35rem;
   border: 1px solid var(--border);
   border-radius: 1rem;
   background: var(--surface);
@@ -165,7 +165,32 @@ a, button, select {
 .login-panel::before { position: absolute; inset: -.5rem 0 auto; height: .5rem; content: ''; }
 .login-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .login-panel-close { margin-inline-end: -.4rem; color: var(--muted); }
-.login-panel p { margin: 0 0 .9rem; color: var(--muted); font-size: .875rem; word-break: keep-all; overflow-wrap: anywhere; }
+.login-panel p { margin: 0; color: var(--muted); font-size: .875rem; word-break: keep-all; overflow-wrap: anywhere; }
+.login-panel-content {
+  display: grid;
+  align-content: safe center;
+  height: 5.5rem;
+  padding-block: .375rem;
+  overflow: auto;
+}
+.login-panel-content[data-signed-in] { align-content: start; padding-block: .5rem 0; }
+.login-description { text-align: center; text-wrap: balance; }
+.account-identity { display: flex; align-items: center; gap: .5rem; }
+.account-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  object-fit: cover;
+}
+.login-panel .account-name { color: var(--ink); font-size: 1.375rem; line-height: 1.25; }
+.account-name span { font-size: 1rem; }
+.login-panel .account-email { display: flex; align-items: center; gap: .4rem; margin-top: .375rem; }
+.account-email img { flex: none; }
 .login-panel .login-notice { margin: .65rem 0 0; }
 
 .google-login {
