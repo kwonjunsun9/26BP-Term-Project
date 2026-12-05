@@ -1,5 +1,7 @@
 import type { OutfitStyle, Pieces } from './recommendation'
-import type { Gender } from './outfit-photo-catalog'
+import type { Gender, ReadyPhoto } from './outfit-photo-catalog'
+
+export type CatalogPhoto = Pick<ReadyPhoto, 'sheet' | 'slot'>
 
 export type PersonalOutfit = {
   id: string
@@ -7,6 +9,7 @@ export type PersonalOutfit = {
   style: OutfitStyle
   pieces: Pieces
   photo: string
+  catalogPhoto?: CatalogPhoto
   recommendationId?: string
 }
 export type OutfitStore = {

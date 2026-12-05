@@ -64,15 +64,15 @@ const photographed = photoCatalog.filter(({ sheet, slot }) => sheet !== null && 
 const byId = new Map(photoCatalog.map((photo) => [photo.id, photo]))
 const groupOf = (photo) => photo.variantOf ?? photo.id
 
-test('registers the 227 base photos and 24 color variants with fixed garments and colors', () => {
+test('registers the 227 base photos and 727 color variants with fixed garments and colors', () => {
   assert.equal(photoCatalog.length, 954)
   assert.equal(new Set(photoCatalog.map(({ id }) => id)).size, photoCatalog.length)
   assert.equal(photographed.filter(({ variantOf }) => variantOf === null).length, 227)
-  assert.equal(photographed.filter(({ variantOf }) => variantOf !== null).length, 24)
-  assert.equal(new Set(photographed.map(({ sheet, slot }) => sheet + '-' + slot)).size, 251)
-  assert.equal(photographed.filter(({ gender }) => gender === 'men').length, 9)
-  assert.equal(photographed.filter(({ gender }) => gender === 'women').length, 54)
-  assert.equal(photographed.filter(({ gender }) => gender === 'unisex').length, 188)
+  assert.equal(photographed.filter(({ variantOf }) => variantOf !== null).length, 727)
+  assert.equal(new Set(photographed.map(({ sheet, slot }) => sheet + '-' + slot)).size, 954)
+  assert.equal(photographed.filter(({ gender }) => gender === 'men').length, 10)
+  assert.equal(photographed.filter(({ gender }) => gender === 'women').length, 184)
+  assert.equal(photographed.filter(({ gender }) => gender === 'unisex').length, 760)
 
   for (const photo of photoCatalog) {
     assert.equal(photo.sheet === null, photo.slot === null, photo.id)
@@ -162,6 +162,8 @@ test('refreshes only from spare photos and keeps the selected photo names fixed'
   assert.ok(allDaily.some(({ id }) => id === 'cool-1'))
   assert.equal(replaceOutfitRecommendation(12, 'daily', 'men', allDaily, 1), undefined)
   const variant = replaceOutfitRecommendation(12, 'daily', 'men', allDaily, 1, 'cool-1')
-  assert.equal(variant?.id, 'V01')
-  assert.deepEqual(variant.pieces.top, ['니트', '네이비'])
+  assert.ok(variant)
+  const variantPhoto = byId.get(variant.id)
+  assert.equal(variantPhoto.variantOf, 'cool-1')
+  assert.deepEqual(variant.pieces.top, [variantPhoto.top.name, variantPhoto.top.color])
 })

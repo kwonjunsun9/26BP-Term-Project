@@ -198,7 +198,6 @@
 }
 
 .outfit-card { border: 1px solid var(--border); padding: .875rem; background: var(--surface); }
-.outfit-card-compact { align-self: start; }
 .outfit-card-heading {
   display: flex;
   align-items: center;
@@ -408,6 +407,7 @@
 
 .outfit-upload .outfit-plus { width: 2.15rem; height: 2.15rem; }
 .outfit-upload img { width: 8rem; height: 4.5rem; object-fit: cover; border-radius: .35rem; }
+.outfit-upload-preview { width: 5rem; aspect-ratio: 1; border-radius: .35rem; }
 .outfit-photo-remove { position: absolute; top: .3rem; right: .4rem; }
 .outfit-primary {
   width: 100%;

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { Plus, X } from 'lucide-react'
 import OutfitColorPicker from './OutfitColorPicker'
 import { colorChipStyle } from './outfitColors'
@@ -10,6 +11,7 @@ export type OutfitDraft = Omit<PersonalOutfit, 'id' | 'recommendationId'>
 
 type EditorProps = {
   initial: OutfitDraft
+  catalogPhotoPreview?: CSSProperties
   editing: boolean
   colors: string[]
   addColor: (color: string) => void
@@ -35,7 +37,7 @@ async function preparePhoto(file: File) {
   }
 }
 
-export default function OutfitEditor({ initial, editing, colors, addColor, removeColor, save, onClose }: EditorProps) {
+export default function OutfitEditor({ initial, catalogPhotoPreview, editing, colors, addColor, removeColor, save, onClose }: EditorProps) {
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const styleSelect = useRef<HTMLSelectElement>(null)
@@ -47,9 +49,12 @@ export default function OutfitEditor({ initial, editing, colors, addColor, remov
   const [pieces, setPieces] = useState(initial.pieces)
   const [hiddenKinds, setHiddenKinds] = useState<PieceKind[]>(editing ? pieceKinds.filter((kind) => !initial.pieces[kind]) : [])
   const [photo, setPhoto] = useState(initial.photo)
+  const [catalogPhoto, setCatalogPhoto] = useState(initial.catalogPhoto)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [colorFor, setColorFor] = useState<PieceKind | null>(null)
+  const preview = catalogPhoto && catalogPhotoPreview
+  const hasPhoto = Boolean(photo || preview)
 
   useEffect(() => {
     const element = dialog.current
@@ -75,7 +80,10 @@ export default function OutfitEditor({ initial, editing, colors, addColor, remov
     setBusy(true)
     try {
       const next = await preparePhoto(file)
-      if (request === photoRequest.current) setPhoto(next)
+      if (request === photoRequest.current) {
+        setPhoto(next)
+        setCatalogPhoto(undefined)
+      }
     } catch {
       if (request === photoRequest.current) setError('사진을 읽을 수 없어요. 다시 선택해 주세요.')
     } finally {
@@ -103,7 +111,7 @@ export default function OutfitEditor({ initial, editing, colors, addColor, remov
           setError('의상은 한 가지 이상 입력해 주세요.')
           return
         }
-        save({ title: title.trim(), style, pieces: chosen, photo })
+        save({ title: title.trim(), style, pieces: chosen, photo, catalogPhoto })
       }}>
         <label className="outfit-field">
           스타일
@@ -153,13 +161,16 @@ export default function OutfitEditor({ initial, editing, colors, addColor, remov
             if (file) void choosePhoto(file)
           }} />
           <button type="button" className="outfit-upload" ref={photoButton} onClick={() => fileInput.current?.click()}>
-            {photo ? <img src={photo} alt="" /> : <span className="outfit-plus"><Plus size={20} aria-hidden="true" /></span>}
-            {busy ? '사진을 준비하는 중이에요.' : photo ? '사진 변경' : '사진 추가'}
+            {photo ? <img src={photo} alt="" />
+              : preview ? <span className="outfit-upload-preview outfit-photo-sheet" style={preview} aria-hidden="true" />
+                : <span className="outfit-plus"><Plus size={20} aria-hidden="true" /></span>}
+            {busy ? '사진을 준비하는 중이에요.' : hasPhoto ? '사진 변경' : '사진 추가'}
           </button>
-          {(photo || busy) && <button type="button" className="outfit-icon-button outfit-remove outfit-photo-remove" aria-label="코디 사진 제거" onClick={() => {
+          {(hasPhoto || busy) && <button type="button" className="outfit-icon-button outfit-remove outfit-photo-remove" aria-label="코디 사진 제거" onClick={() => {
             photoRequest.current += 1
             setBusy(false)
             setPhoto('')
+            setCatalogPhoto(undefined)
             photoButton.current?.focus()
           }}><X size={16} aria-hidden="true" /></button>}
         </div>
