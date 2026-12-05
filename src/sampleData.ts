@@ -1,33 +1,3 @@
-export const sampleOutfits = [
-  {
-    title: '데일리 캐주얼',
-    pieces: [
-      { category: '아우터', name: '코튼 재킷', color: '베이지', swatch: '#dfc6a2' },
-      { category: '상의', name: '긴팔 니트', color: '버건디', swatch: '#821c33' },
-      { category: '하의', name: '스트레이트 데님', color: '진청', swatch: '#223e69' },
-      { category: '신발', name: '스니커즈', color: '흰색', swatch: '#ffffff' },
-    ],
-  },
-  {
-    title: '단정한 출근룩',
-    pieces: [
-      { category: '아우터', name: '울 재킷', color: '차콜', swatch: '#44454c' },
-      { category: '상의', name: '라운드 니트', color: '네이비', swatch: '#1a2b4c' },
-      { category: '하의', name: '슬랙스', color: '크림', swatch: '#fff1ce' },
-      { category: '신발', name: '로퍼', color: '검정', swatch: '#18191c' },
-    ],
-  },
-  {
-    title: '편한 주말룩',
-    pieces: [
-      { category: '아우터', name: '바람막이', color: '연회색', swatch: '#dadddf' },
-      { category: '상의', name: '맨투맨', color: '카키', swatch: '#74794e' },
-      { category: '하의', name: '코튼 팬츠', color: '블랙', swatch: '#18191c' },
-      { category: '신발', name: '러닝화', color: '회색', swatch: '#858891' },
-    ],
-  },
-]
-
 export const sampleNews = [
   {
     category: '생활',

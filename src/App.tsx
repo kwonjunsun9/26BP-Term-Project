@@ -1,12 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  BookOpen, ChevronDown, CloudSun, LocateFixed,
-  LockKeyhole, Newspaper, Shirt,
-} from 'lucide-react'
+import { ChevronDown, CloudSun, LocateFixed, Newspaper, Shirt } from 'lucide-react'
 import { findAdministrativeDistrict } from './administrativeDistrict'
 import wonWordmark from './assets/won-wordmark.webp'
 import LoginMenu from './LoginMenu'
-import { sampleNews, sampleOutfits } from './sampleData'
+import OutfitPanel from './outfit/OutfitPanel'
+import { sampleNews } from './sampleData'
 import WeatherPanel from './WeatherPanel'
 import { isWeatherRegion, toWeatherPosition, weatherRegions } from './weather'
 import type { TouchEvent } from 'react'
@@ -23,7 +21,7 @@ type SwipeDirection = 'next' | 'previous'
 
 function readRoute() {
   const hash = window.location.hash
-  if (hash === '#records') return 'records'
+  if (hash === '#records') return 'outfit'
   return pages.find(({ id }) => hash === `#${id}`)?.id ?? 'weather'
 }
 
@@ -40,12 +38,10 @@ function readSelectedRegion(): WeatherRegion {
 }
 
 export default function App() {
-  const [{ route, swipeDirection }, setNavigation] = useState<{
-    route: ReturnType<typeof readRoute>
+  const [{ page, swipeDirection }, setNavigation] = useState<{
+    page: Page
     swipeDirection: SwipeDirection | null
-  }>(() => ({ route: readRoute(), swipeDirection: null }))
-  const recordsOpen = route === 'records'
-  const page = recordsOpen ? 'outfit' : route
+  }>(() => ({ page: readRoute(), swipeDirection: null }))
   const [selectedRegion, setSelectedRegion] = useState(readSelectedRegion)
   const [location, setLocation] = useState<(WeatherPosition & { district: string }) | null>(null)
   const [checkingPermission, setCheckingPermission] = useState(true)
@@ -61,10 +57,10 @@ export default function App() {
 
   useEffect(() => {
     function handleHashChange() {
-      const nextRoute = readRoute()
+      const nextPage = readRoute()
       const swipe = pendingSwipe.current
       pendingSwipe.current = null
-      setNavigation({ route: nextRoute, swipeDirection: swipe?.page === nextRoute ? swipe.direction : null })
+      setNavigation({ page: nextPage, swipeDirection: swipe?.page === nextPage ? swipe.direction : null })
     }
 
     window.addEventListener('hashchange', handleHashChange)
@@ -82,7 +78,7 @@ export default function App() {
     swipeStart.current = null
     if (!window.matchMedia('(max-width: 46rem)').matches || event.touches.length !== 1) return
     if (!(event.target instanceof Element) || event.target.closest(
-      'a, button, input, select, textarea, [data-hourly-swipe], .forecast-icon-guide, .weather-source-popup',
+      'a, button, input, select, textarea, [data-hourly-swipe], .forecast-icon-guide, .weather-source-popup, [data-outfit-scroll], dialog',
     )) return
     const forecastScroller = event.target.closest('.weekly-forecast-scroll')
     if (forecastScroller && forecastScroller.scrollWidth > forecastScroller.clientWidth) return
@@ -154,7 +150,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (page !== 'weather' || !checkingPermission || locationRequest.current !== 0) return
+    if (page === 'news' || !checkingPermission || locationRequest.current !== 0) return
     let active = true
 
     async function locateIfAllowed() {
@@ -208,7 +204,7 @@ export default function App() {
 
       <main
         key={page}
-        className={page === 'weather' ? 'container page weather-page' : 'container page'}
+        className={`container page ${page === 'news' ? '' : page + '-page'}`}
         ref={main}
         tabIndex={-1}
         aria-labelledby="page-title"
@@ -271,45 +267,13 @@ export default function App() {
           <>
             <div className="page-heading">
               <h1 id="page-title">오늘의 옷차림</h1>
-              <a
-                className="records-link"
-                href={recordsOpen ? '#outfit' : '#records'}
-                aria-controls="records-panel"
-                aria-expanded={recordsOpen}
-              >
-                <BookOpen size={18} aria-hidden="true" />내 기록
-              </a>
             </div>
 
-            <section className="records-panel" id="records-panel" aria-labelledby="records-title" hidden={!recordsOpen}>
-              <span className="item-icon"><LockKeyhole size={21} aria-hidden="true" /></span>
-              <div>
-                <h2 id="records-title">로그인이 필요해요</h2>
-                <p className="records-note">로그인 기능을 준비하고 있어요.</p>
-              </div>
-            </section>
-
-            <ul className="outfit-list">
-              {sampleOutfits.map(({ title, pieces }) => (
-                <li className="outfit-card" key={title}>
-                  <h2>{title}</h2>
-                  <dl className="outfit-pieces">
-                    {pieces.map(({ category, name, color, swatch }) => (
-                      <div className="outfit-piece" key={category}>
-                        <dt>{category}</dt>
-                        <dd>
-                          <span className="outfit-piece-name">{name}</span>
-                          <span className="outfit-color">
-                            <span className="outfit-swatch" style={{ backgroundColor: swatch }} aria-hidden="true" />
-                            {color}
-                          </span>
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </li>
-              ))}
-            </ul>
+            <OutfitPanel
+              district={displayedLocation.district}
+              position={weatherPosition}
+              fallbackAttempt={fallbackAttempt}
+            />
           </>
         )}
 

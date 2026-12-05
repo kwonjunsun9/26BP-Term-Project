@@ -40,7 +40,7 @@ a, button, select {
                   max(clamp(1rem, 3.5vw, 2rem), env(safe-area-inset-right));
 }
 
-.container.weather-page, .header-inner.container { width: min(100%, 84rem); }
+.container.weather-page, .container.outfit-page, .header-inner.container { width: min(100%, 84rem); }
 
 .app-header {
   background: var(--surface);
@@ -57,7 +57,7 @@ a, button, select {
   min-height: 4.75rem;
 }
 
-.brand, .navigation a, .records-link {
+.brand, .navigation a {
   display: flex;
   align-items: center;
   text-decoration: none;
@@ -308,7 +308,7 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
 }
 .weather-comment strong { color: var(--ink); font-size: 1.05rem; font-weight: 720; }
 
-.weather-summary, .weather-metrics-card, .weather-forecast, .weekly-forecast, .outfit-card, .news-list, .records-panel {
+.weather-summary, .weather-metrics-card, .weather-forecast, .weekly-forecast, .news-list {
   border: 1px solid var(--border);
   border-radius: var(--panel-radius);
   background: var(--surface);
@@ -799,89 +799,20 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
   .weekly-sky-icon, .weekly-forecast-days .weekly-sky-icon { width: clamp(1.7rem, 8vw, 2.15rem); }
 }
 
-.outfit-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem; }
-.outfit-card { padding: 1.25rem; }
-.outfit-card h2 { font-size: 1.25rem; }
-.outfit-pieces { margin: .9rem 0 0; }
-.outfit-piece {
-  display: grid;
-  grid-template-columns: 2.8rem minmax(0, 1fr);
-  align-items: center;
-  gap: .55rem;
-  padding: .6rem 0;
-  border-top: 1px solid var(--border);
-}
-
-.outfit-piece:last-child { padding-bottom: 0; }
-.outfit-piece dd {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 5rem;
-  align-items: center;
-  gap: .45rem;
-  margin: 0;
-}
-
-.outfit-piece dt, .outfit-color { color: var(--muted); font-size: .86rem; }
-.outfit-piece-name { font-weight: 650; word-break: keep-all; overflow-wrap: anywhere; }
-.outfit-color {
-  display: flex;
-  justify-self: start;
-  align-items: center;
-  gap: .35rem;
-  padding: .14rem .4rem;
-  border-radius: .5rem;
-  background: var(--surface-subtle);
-  white-space: nowrap;
-}
-.outfit-swatch {
-  flex: none;
-  width: .9rem;
-  height: .9rem;
-  border: 1px solid #191e2840;
-  border-radius: 50%;
-}
-
 .news-list { padding-inline: clamp(1rem, 2.6vw, 1.75rem); }
 .news-list li { padding-block: clamp(1rem, 2vw, 1.4rem); }
 .news-list li + li { border-top: 1px solid var(--border); }
 .item-category { margin-bottom: .3rem; color: var(--muted); font-size: .88rem; font-weight: 650; }
 .item-detail { margin-top: .4rem; color: var(--muted); overflow-wrap: anywhere; }
 
-.records-link {
-  gap: .45rem;
-  min-height: 2.75rem;
-  margin-inline-start: auto;
-  padding: .5rem .8rem;
-  border: 1px solid transparent;
-  border-radius: .7rem;
-  background: var(--surface-subtle);
-  color: var(--ink);
-  font-size: .92rem;
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.records-link:active, .records-link[aria-expanded='true'] { background: var(--accent-soft); color: var(--accent); }
-.records-panel:not([hidden]) {
-  display: flex;
-  align-items: center;
-  gap: .8rem;
-  margin-bottom: .9rem;
-  padding: 1.15rem;
-}
-
-.records-panel h2 { font-size: 1.1rem; }
-.records-note { margin-top: .2rem; color: var(--muted); font-size: .9rem; }
-
 @media (hover: hover) and (pointer: fine) {
-  .navigation a:hover, .records-link:hover { background: var(--accent-soft); color: var(--accent); }
+  .navigation a:hover { background: var(--accent-soft); color: var(--accent); }
   .locate-button:not(:disabled):hover { background: var(--accent-soft); }
   .region-select select:hover { border-color: #9aa7bb; }
   .forecast-scroll-controls button:not(:disabled):hover { background: var(--accent-soft); }
 }
 
 @media (max-width: 54rem) {
-  .outfit-list { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 46rem) {
@@ -899,7 +830,6 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
   .weather-comment { margin: -.15rem 0 0; font-size: .88rem; }
   .weather-comment strong { font-size: .94rem; }
   .weather-overview { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
-  .outfit-list { gap: .65rem; }
 
   .page { padding-bottom: calc(var(--bottom-nav-space) + .75rem); }
 }

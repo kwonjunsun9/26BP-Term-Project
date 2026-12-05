@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ComponentProps } from 'react'
 import { ChevronLeft, ChevronRight, Info, Navigation2, Umbrella, X } from 'lucide-react'
-import { isDaylight } from './weather'
+import { fetchCurrentWeather, fetchWeatherForecast, getWeatherComment, isDaylight } from './weather'
 import type { CurrentWeather, DustReading, HourlyForecastPoint, WeatherForecast, WeatherPosition, WeatherSky } from './weather'
 import WeatherScene from './WeatherScene'
 import type { PointerEvent as ReactPointerEvent } from 'react'
@@ -327,45 +327,6 @@ function readElapsedMinutes() {
   return Math.floor(Date.now() / millisecondsPerMinute)
 }
 
-function getWeatherComment({ temperature, windSpeed }: CurrentWeather) {
-  const breezy = windSpeed !== null && windSpeed >= 3
-
-  if (temperature === null) {
-    return {
-      summary: '기온을 확인할 수 없어요.',
-      tip: breezy ? '바람을 막아 줄 외투를 챙겨보세요.' : '외출 전 현지 날씨를 확인해 주세요.',
-    }
-  }
-
-  if (temperature < 0) {
-    return {
-      summary: breezy ? '영하의 기온에 바람까지 불어 더 춥게 느껴져요.' : '지금은 영하의 기온이라 추워요.',
-      tip: '따뜻한 외투를 입고 목도리를 챙겨보세요.',
-    }
-  }
-
-  if (temperature < 10) {
-    return {
-      summary: breezy ? '기온이 낮고 바람이 불어 쌀쌀해요.' : '지금은 기온이 낮아 쌀쌀해요.',
-      tip: breezy ? '니트 위에 바람을 막아 줄 외투를 걸쳐보세요.' : '니트에 따뜻한 재킷을 걸쳐보세요.',
-    }
-  }
-
-  if (temperature < 18) {
-    return {
-      summary: breezy ? '선선한 기온에 바람도 불어요.' : '지금은 선선해요.',
-      tip: breezy ? '바람을 막아 줄 가벼운 재킷을 챙겨보세요.' : '가벼운 재킷을 챙겨보세요.',
-    }
-  }
-
-  const hot = temperature >= 25
-  const summary = hot ? '지금은 더운 편이에요.' : '지금은 포근해요.'
-  return {
-    summary: breezy ? `${summary} 바람도 불어요.` : summary,
-    tip: hot ? '통기성 좋은 반소매를 입어보세요.' : '가벼운 긴팔 상의를 입어보세요.',
-  }
-}
-
 type WeatherState =
   | { status: 'loading' }
   | { status: 'success'; weather: CurrentWeather }
@@ -385,6 +346,10 @@ function formatReading(value: number | null, unit: string) {
 function formatTemperature(value: number | null, unit = '°') {
   if (value === null) return '미제공'
   return `${temperatureNumber.format(Math.abs(value) < .5 ? 0 : value)}${unit}`
+}
+
+function formatRainfall(rainfall: string | null) {
+  return rainfall?.replace(/^(\d+(?:\.\d+)?)(?:\s*mm)?$/, (_, amount) => String(Math.round(Number(amount)))) ?? '미제공'
 }
 
 function formatUvIndex(index: number | null) {
@@ -493,14 +458,10 @@ function CurrentWeatherCard({ position, currentTime }: { position: WeatherPositi
   useEffect(() => {
     if (!grid) return
     const controller = new AbortController()
-    const params = new URLSearchParams({ nx: String(grid.nx), ny: String(grid.ny) })
-    if (areaNo) params.set('areaNo', areaNo)
-
+    const query = { grid, areaNo }
     async function loadWeather() {
       try {
-        const response = await fetch(`/api/weather/current?${params}`, { signal: controller.signal })
-        if (!response.ok) throw new Error('Weather request failed')
-        const weather: CurrentWeather = await response.json()
+        const weather = await fetchCurrentWeather(query, controller.signal)
         if (!controller.signal.aborted) setState({ status: 'success', weather })
       } catch {
         if (!controller.signal.aborted) setState({ status: 'error' })
@@ -826,7 +787,7 @@ function HourlyForecast({ forecast, position, currentTime }: {
             </tr>
             <tr className="hourly-rainfall">
               <th scope="row">강수량 <span className="hourly-unit">mm</span></th>
-              {hourly.map(({ time, rainfall }) => <td key={time}>{rainfall ?? '미제공'}</td>)}
+              {hourly.map(({ time, rainfall }) => <td key={time}>{formatRainfall(rainfall)}</td>)}
             </tr>
             <tr className="hourly-humidity">
               <th scope="row">습도 <span className="hourly-unit">%</span></th>
@@ -881,14 +842,10 @@ function ForecastSections({ position, currentTime }: { position: WeatherPosition
   useEffect(() => {
     if (!grid) return
     const controller = new AbortController()
-    const params = new URLSearchParams({ nx: String(grid.nx), ny: String(grid.ny) })
-    if (areaNo) params.set('areaNo', areaNo)
-
+    const query = { grid, areaNo }
     async function loadForecast() {
       try {
-        const response = await fetch(`/api/weather/forecast?${params}`, { signal: controller.signal })
-        if (!response.ok) throw new Error('Forecast request failed')
-        const forecast: WeatherForecast = await response.json()
+        const forecast = await fetchWeatherForecast(query, controller.signal)
         if (!controller.signal.aborted) setState({ status: 'success', forecast })
       } catch {
         if (!controller.signal.aborted) setState({ status: 'error' })
