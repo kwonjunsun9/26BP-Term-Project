@@ -326,7 +326,7 @@
 .outfit-editor-close { border: 0; border-radius: .45rem; background: transparent; }
 
 .outfit-field { display: grid; gap: .25rem; margin-block: .65rem; font-size: .86rem; font-weight: 650; }
-.outfit-field input, .outfit-field select, .outfit-piece-field input, .outfit-hex-field input {
+.outfit-field input, .outfit-field select, .outfit-piece-field input, .outfit-piece-field select, .outfit-hex-field input {
   min-width: 0;
   width: 100%;
   padding: .5rem .55rem;
@@ -357,6 +357,24 @@
 }
 
 .outfit-piece-field label { color: var(--muted); font-size: .83rem; }
+.outfit-piece-picker { position: relative; min-width: 0; border-radius: .5rem; }
+.outfit-piece-picker select { display: block; }
+.outfit-piece-picker .outfit-piece-custom {
+  position: absolute;
+  inset-block-start: 1px;
+  inset-inline-start: 1px;
+  width: calc(100% - 1.75rem - 1px);
+  height: calc(100% - 2px);
+  padding-block: 0;
+  border: 0;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+.outfit-piece-picker:has(.outfit-piece-custom:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
+}
+.outfit-piece-custom:focus-visible { outline: none; }
 .outfit-piece-field .outfit-icon-button { width: 1.6rem; height: 1.65rem; }
 .outfit-piece-color {
   display: grid;

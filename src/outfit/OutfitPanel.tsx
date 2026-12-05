@@ -6,10 +6,11 @@ import OutfitEditor from './OutfitEditor'
 import type { OutfitDraft } from './OutfitEditor'
 import OutfitWeather, { useOutfitWeather } from './OutfitWeather'
 import { colorChipStyle } from './outfitColors'
-import { advanceOutfitRound, readOutfitRound, readOutfitStore, writeOutfitStore } from './outfitStore'
+import { advanceOutfitRound, matchingCatalogPhoto, readOutfitRound, readOutfitStore, writeOutfitStore } from './outfitStore'
 import type { CatalogPhoto, OutfitStore, PersonalOutfit } from './outfitStore'
 import { getOutfitRecommendation, outfitStyles, pieceKinds, pieceLabels, replaceOutfitRecommendation } from './recommendation'
 import type { OutfitStyle, OutfitTab, RecommendedOutfit } from './recommendation'
+import { outfitPhotoInsets } from './outfitPhotoInsets'
 import './outfit.css'
 
 function RecommendationIcon() {
@@ -38,9 +39,20 @@ function catalogPhotoStyle(photo?: CatalogPhoto) {
   if (!photo) return
   const sheet = sheets[`../assets/outfit-${photo.sheet}.webp`]
   if (!sheet) return
+
+  const tileSize = 512
+  const [left, right, top, bottom] = outfitPhotoInsets[photo.sheet]?.[photo.slot] ?? [2, 2, 2, 2]
+  const width = tileSize - left - right
+  const height = tileSize - top - bottom
+  const sheetWidth = tileSize * 3
+  const sheetHeight = tileSize * 2
+  const x = (photo.slot % 3) * tileSize + left
+  const y = Math.floor(photo.slot / 3) * tileSize + top
+
   return {
     backgroundImage: `url("${sheet}")`,
-    backgroundPosition: `${(photo.slot % 3) * 50}% ${Math.floor(photo.slot / 3) * 100}%`,
+    backgroundSize: `${sheetWidth / width * 100}% ${sheetHeight / height * 100}%`,
+    backgroundPosition: `${x / (sheetWidth - width) * 100}% ${y / (sheetHeight - height) * 100}%`,
   }
 }
 
@@ -220,7 +232,8 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
     const title = outfit?.title ?? 'AI 추천 코디'
     const label = title || '이름 없는 코디'
     const favorite = Boolean(outfit && store.favorites.includes(outfit.id))
-    const cardPhoto = outfit?.photo ? undefined : catalogPhotoStyle(suggestion ?? outfit?.catalogPhoto)
+    const savedCatalogPhoto = outfit && matchingCatalogPhoto(outfit.pieces, outfit.catalogPhoto)
+    const cardPhoto = outfit?.photo ? undefined : catalogPhotoStyle(suggestion ?? savedCatalogPhoto)
     const pieceDescription = pieceKinds.map((kind) => details.pieces[kind]?.[0]).filter(Boolean).join(', ')
     const photoDescription = [details.pieces.outer, details.pieces.top, details.pieces.bottom].map((piece) => piece?.join(' ')).filter(Boolean).join(', ')
 

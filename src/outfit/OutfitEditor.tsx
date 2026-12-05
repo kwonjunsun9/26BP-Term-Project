@@ -3,8 +3,10 @@ import type { CSSProperties } from 'react'
 import { Plus, X } from 'lucide-react'
 import OutfitColorPicker from './OutfitColorPicker'
 import { colorChipStyle } from './outfitColors'
+import { customPieceValue, isListedPiece, pieceOptionGroups } from './outfitPieceOptions'
 import { outfitStyles, pieceKinds, pieceLabels } from './recommendation'
 import type { OutfitStyle, PieceKind, Pieces } from './recommendation'
+import { matchingCatalogPhoto } from './outfitStore'
 import type { PersonalOutfit } from './outfitStore'
 
 export type OutfitDraft = Omit<PersonalOutfit, 'id' | 'recommendationId'>
@@ -48,12 +50,13 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, co
   const [style, setStyle] = useState(initial.style)
   const [pieces, setPieces] = useState(initial.pieces)
   const [hiddenKinds, setHiddenKinds] = useState<PieceKind[]>(editing ? pieceKinds.filter((kind) => !initial.pieces[kind]) : [])
+  const [customKinds, setCustomKinds] = useState<PieceKind[]>([])
   const [photo, setPhoto] = useState(initial.photo)
   const [catalogPhoto, setCatalogPhoto] = useState(initial.catalogPhoto)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [colorFor, setColorFor] = useState<PieceKind | null>(null)
-  const preview = catalogPhoto && catalogPhotoPreview
+  const preview = photoForPieces(pieces) && catalogPhotoPreview
   const hasPhoto = Boolean(photo || preview)
 
   useEffect(() => {
@@ -67,6 +70,25 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, co
 
   function updatePiece(kind: PieceKind, value: string, color: string) {
     setPieces((previous) => ({ ...previous, [kind]: [value, color] }))
+  }
+
+  function photoForPieces(draftPieces: Pieces) {
+    const shoeName = draftPieces.shoes?.[0].trim() ?? ''
+    const initialShoeName = initial.pieces.shoes?.[0].trim() ?? ''
+    if (shoeName !== initialShoeName) return
+    return matchingCatalogPhoto(draftPieces, catalogPhoto)
+  }
+
+  function choosePiece(kind: PieceKind, value: string) {
+    const [name = '', color = ''] = pieces[kind] ?? []
+    if (value === customPieceValue) {
+      if (isListedPiece(kind, name)) updatePiece(kind, '', color)
+      setCustomKinds((previous) => previous.includes(kind) ? previous : [...previous, kind])
+      requestAnimationFrame(() => document.getElementById(id + kind + '-custom')?.focus())
+      return
+    }
+    setCustomKinds((previous) => previous.filter((item) => item !== kind))
+    updatePiece(kind, value, color)
   }
 
   async function choosePhoto(file: File) {
@@ -108,10 +130,10 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, co
           if (name.trim() && !hiddenKinds.includes(kind)) chosen[kind] = [name.trim(), color]
         }
         if (!Object.keys(chosen).length) {
-          setError('의상은 한 가지 이상 입력해 주세요.')
+          setError('의상은 한 가지 이상 골라 주세요.')
           return
         }
-        save({ title: title.trim(), style, pieces: chosen, photo, catalogPhoto })
+        save({ title: title.trim(), style, pieces: chosen, photo, catalogPhoto: photoForPieces(chosen) })
       }}>
         <label className="outfit-field">
           스타일
@@ -128,15 +150,46 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, co
           {pieceKinds.filter((kind) => !hiddenKinds.includes(kind)).map((kind) => {
             const label = pieceLabels[kind]
             const [name = '', color = ''] = pieces[kind] ?? []
+            const custom = customKinds.includes(kind)
+            const originalName = initial.pieces[kind]?.[0] ?? ''
+            const currentNames = [...new Set([originalName, name])].filter((item) => item && !isListedPiece(kind, item))
+            const fieldId = id + kind
             return (
               <div className="outfit-piece-field" key={kind}>
-                <label htmlFor={id + kind}>{label}</label>
-                <input id={id + kind} maxLength={8} value={name} onChange={(event) => updatePiece(kind, event.target.value, color)} />
+                <label htmlFor={custom ? fieldId + '-custom' : fieldId}>{label}</label>
+                <div className="outfit-piece-picker">
+                  {custom && (
+                    <input
+                      id={fieldId + '-custom'} className="outfit-piece-custom" aria-label={`${label} 직접 입력`}
+                      maxLength={8} placeholder="옷 이름" value={name}
+                      onChange={(event) => updatePiece(kind, event.target.value, color)}
+                    />
+                  )}
+                  <select
+                    id={fieldId} aria-label={custom ? `${label} 선택 목록` : undefined}
+                    value={custom ? customPieceValue : name}
+                    onChange={(event) => choosePiece(kind, event.target.value)}
+                  >
+                    <option value={customPieceValue}>직접 입력</option>
+                    <option value="" hidden disabled />
+                    {currentNames.length > 0 && (
+                      <optgroup label="지금 이름">
+                        {currentNames.map((item) => <option key={item} value={item}>{item}</option>)}
+                      </optgroup>
+                    )}
+                    {pieceOptionGroups[kind].map(({ label, items }) => (
+                      <optgroup key={label} label={label}>
+                        {items.map((item) => <option key={item} value={item}>{item}</option>)}
+                      </optgroup>
+                    ))}
+                  </select>
+                </div>
                 <button type="button" className={color ? 'outfit-piece-color is-chosen' : 'outfit-piece-color'} aria-label={`${label} 색상${color ? ', ' + color : ''}`} aria-haspopup="dialog" onClick={() => setColorFor(kind)}>
                   {color ? <span className="outfit-color-chip" style={colorChipStyle(color)}>{color}</span> : <Plus size={17} aria-hidden="true" />}
                 </button>
                 <button type="button" className="outfit-icon-button outfit-remove" aria-label={`${label} 항목 빼기`} onClick={() => {
                   updatePiece(kind, '', '')
+                  setCustomKinds((previous) => previous.filter((item) => item !== kind))
                   setHiddenKinds((previous) => [...previous, kind])
                   requestAnimationFrame(() => document.getElementById(id + kind + '-restore')?.focus())
                 }}><X size={15} aria-hidden="true" /></button>

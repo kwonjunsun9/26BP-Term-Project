@@ -1,7 +1,32 @@
-import type { OutfitStyle, Pieces } from './recommendation'
+import type { OutfitStyle, PieceKind, Pieces } from './recommendation'
+import { photoCatalog } from './outfit-photo-catalog'
 import type { Gender, ReadyPhoto } from './outfit-photo-catalog'
+import { outfitColorValue } from './outfitColors'
 
 export type CatalogPhoto = Pick<ReadyPhoto, 'sheet' | 'slot'>
+
+function colorKey(color = '') {
+  return (outfitColorValue(color) || color).toLowerCase()
+}
+
+export function matchingCatalogPhoto(pieces: Pieces, photo?: CatalogPhoto) {
+  if (!photo) return
+  const original = photoCatalog.find(({ sheet, slot }) => sheet === photo.sheet && slot === photo.slot)
+  if (!original) return
+
+  const matches = (kind: Exclude<PieceKind, 'shoes'>) => {
+    const name = pieces[kind]?.[0].trim() ?? ''
+    const color = name ? pieces[kind]?.[1] : undefined
+    const source = original[kind]
+    return name === (source?.name ?? '') && colorKey(color) === colorKey(source?.color)
+  }
+
+  const shoeName = pieces.shoes?.[0].trim() ?? ''
+  const shoesMatch = original.shoes.length
+    ? original.shoes.includes(shoeName) && colorKey(pieces.shoes?.[1]) === colorKey(original.shoeColor)
+    : !shoeName
+  if (matches('outer') && matches('top') && matches('bottom') && shoesMatch) return photo
+}
 
 export type PersonalOutfit = {
   id: string
