@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import type { PointerEvent, ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import useOutfitHorizontalDrag from './useOutfitHorizontalDrag'
 
 export default function OutfitCarousel({ id, children }: { id: string; children: ReactNode }) {
   const scroller = useRef<HTMLDivElement>(null)
-  const drag = useRef<{ pointer: number; x: number; start: number } | null>(null)
   const [edges, setEdges] = useState({ left: false, right: false })
+  const drag = useOutfitHorizontalDrag((delta, start) => slide(Math.abs(delta) >= 42 ? Math.sign(delta) : 0, start))
 
   function updateEdges() {
     const element = scroller.current
@@ -38,37 +39,6 @@ export default function OutfitCarousel({ id, children }: { id: string; children:
     element.scrollTo({ left: (start ?? element.scrollLeft) + direction * step, behavior })
   }
 
-  function startDrag(event: PointerEvent<HTMLDivElement>) {
-    if (event.pointerType !== 'mouse' || event.button !== 0 || (event.target instanceof Element && event.target.closest('button'))) return
-    if (!edges.left && !edges.right) return
-    drag.current = { pointer: event.pointerId, x: event.clientX, start: event.currentTarget.scrollLeft }
-  }
-
-  function moveDrag(event: PointerEvent<HTMLDivElement>) {
-    const state = drag.current
-    const element = event.currentTarget
-    if (!state || event.pointerId !== state.pointer) return
-    const delta = state.x - event.clientX
-    if (!element.hasPointerCapture(event.pointerId)) {
-      if (Math.abs(delta) < 6) return
-      element.setPointerCapture(event.pointerId)
-      element.dataset.dragging = 'true'
-    }
-    event.preventDefault()
-    element.scrollLeft = state.start + delta
-  }
-
-  function finishDrag(event: PointerEvent<HTMLDivElement>) {
-    const state = drag.current
-    const element = event.currentTarget
-    if (!state || event.pointerId !== state.pointer) return
-    drag.current = null
-    if (!element.hasPointerCapture(event.pointerId)) return
-    delete element.dataset.dragging
-    const delta = state.x - event.clientX
-    slide(event.type === 'pointerup' && Math.abs(delta) >= 42 ? Math.sign(delta) : 0, state.start)
-  }
-
   return (
     <div className="outfit-carousel-shell">
       <div
@@ -79,11 +49,7 @@ export default function OutfitCarousel({ id, children }: { id: string; children:
         tabIndex={edges.left || edges.right ? 0 : -1}
         data-outfit-scroll
         onScroll={updateEdges}
-        onPointerDown={startDrag}
-        onPointerMove={moveDrag}
-        onPointerUp={finishDrag}
-        onPointerCancel={finishDrag}
-        onPointerLeave={(event) => { if (!event.currentTarget.hasPointerCapture(event.pointerId)) drag.current = null }}
+        {...drag}
         onKeyDown={(event) => {
           if (event.target !== event.currentTarget || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return
           event.preventDefault()

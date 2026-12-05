@@ -1,10 +1,11 @@
-import { useId, useState } from 'react'
-import { BriefcaseBusiness, Footprints, Heart, Pencil, Plus, RefreshCw, Shirt, Star, X } from 'lucide-react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { BriefcaseBusiness, Footprints, Heart, Info, Pencil, Plus, RefreshCw, Shirt, Star, X } from 'lucide-react'
 import type { WeatherPosition } from '../weather'
 import OutfitCarousel from './OutfitCarousel'
 import OutfitEditor from './OutfitEditor'
 import type { OutfitDraft } from './OutfitEditor'
 import OutfitWeather, { useOutfitWeather } from './OutfitWeather'
+import useOutfitHorizontalDrag from './useOutfitHorizontalDrag'
 import { colorChipStyle } from './outfitColors'
 import { advanceOutfitRound, matchingCatalogPhoto, readOutfitRound, readOutfitStore, writeOutfitStore } from './outfitStore'
 import type { CatalogPhoto, OutfitStore, PersonalOutfit } from './outfitStore'
@@ -13,13 +14,94 @@ import type { OutfitStyle, OutfitTab, RecommendedOutfit } from './recommendation
 import { outfitPhotoInsets } from './outfitPhotoInsets'
 import './outfit.css'
 
-function RecommendationIcon() {
+function RecommendationIcon({ gradientId }: { gradientId?: string }) {
+  const color = gradientId ? `url(#${gradientId})` : 'currentColor'
   return (
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      {gradientId && (
+        <defs>
+          <linearGradient id={gradientId} x1="0%" y1="10%" x2="100%" y2="90%">
+            <stop stopColor="var(--outfit-ai-blue)" />
+            <stop offset=".48" stopColor="var(--outfit-ai-indigo)" />
+            <stop offset="1" stopColor="var(--outfit-ai-violet)" />
+          </linearGradient>
+        </defs>
+      )}
       <circle cx="9.2" cy="11.6" r="5.8" />
       <path d="m13.5 15.8 4.7 4.7" />
-      <path d="m18 2.8 1 2.7 2.7 1-2.7 1-1 2.7-1-2.7-2.7-1 2.7-1Z" stroke="none" fill="currentColor" />
+      <path className={gradientId ? 'outfit-ai-spark' : undefined} d="m18 2.8 1 2.7 2.7 1-2.7 1-1 2.7-1-2.7-2.7-1 2.7-1Z" stroke="none" fill={color} />
     </svg>
+  )
+}
+
+function RecommendationToggle({ enabled, cardsId, onToggle }: {
+  enabled: boolean
+  cardsId: string
+  onToggle: () => void
+}) {
+  const id = useId()
+  const [showInfo, setShowInfo] = useState(false)
+  const infoButton = useRef<HTMLButtonElement>(null)
+  const infoBubble = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    if (!showInfo || !infoButton.current || !infoBubble.current) return
+    const button = infoButton.current
+    const bubble = infoBubble.current
+    const group = button.parentElement!
+    const controls = group.parentElement!
+
+    function positionBubble() {
+      const bounds = group.getBoundingClientRect()
+      const trigger = button.getBoundingClientRect()
+      const width = bubble.getBoundingClientRect().width
+      const gutter = 12
+      const right = Math.min(bounds.right, document.documentElement.clientWidth - gutter)
+      const left = Math.max(gutter, right - width)
+      bubble.dataset.placement = controls.getBoundingClientRect().bottom > bounds.bottom + 8 ? 'above' : 'below'
+      bubble.style.left = `${left - bounds.left}px`
+      bubble.style.setProperty('--outfit-ai-arrow', `${trigger.left + trigger.width / 2 - left}px`)
+    }
+
+    function closeOutside(event: PointerEvent) {
+      if (event.target instanceof Node && !button.contains(event.target) && !bubble.contains(event.target)) setShowInfo(false)
+    }
+
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !event.defaultPrevented) setShowInfo(false)
+    }
+
+    positionBubble()
+    const resizeObserver = new ResizeObserver(positionBubble)
+    resizeObserver.observe(controls)
+    resizeObserver.observe(bubble)
+    window.addEventListener('resize', positionBubble)
+    document.addEventListener('pointerdown', closeOutside)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      resizeObserver.disconnect()
+      window.removeEventListener('resize', positionBubble)
+      document.removeEventListener('pointerdown', closeOutside)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [showInfo])
+
+  return (
+    <div className="outfit-toggle-group">
+      <button type="button" className="outfit-toggle" role="switch" aria-checked={enabled} aria-controls={cardsId} onClick={onToggle}>
+        <RecommendationIcon gradientId={id + '-gradient'} />
+        <span className="outfit-ai-label">AI 추천 코디</span>
+        <span className="outfit-toggle-track" aria-hidden="true" />
+      </button>
+      <button
+        type="button" className="outfit-ai-info-button" ref={infoButton} aria-label="AI 추천 코디 안내"
+        aria-expanded={showInfo} aria-controls={id + '-info'} aria-describedby={showInfo ? id + '-info' : undefined}
+        onClick={() => setShowInfo((open) => !open)}
+      ><Info size={16} aria-hidden="true" /></button>
+      <div id={id + '-info'} className="outfit-ai-info-bubble" ref={infoBubble} hidden={!showInfo}>
+        AI가 기온과 상황에 맞는 의상을 추천합니다.
+      </div>
+    </div>
   )
 }
 
@@ -71,6 +153,7 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
   const id = useId()
   const [store, setStore] = useState(readOutfitStore)
   const [tab, setTab] = useState<OutfitTab>('daily')
+  const tabDrag = useOutfitHorizontalDrag()
   const [round, setRound] = useState(readOutfitRound)
   const [replacements, setReplacements] = useState<ReplacementSet | null>(null)
   const [editor, setEditor] = useState<EditorSession | null>(null)
@@ -292,7 +375,7 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
   return (
     <div className="outfit-view">
       <OutfitWeather district={district} current={weather.current} status={weather.status} tips={recommendation.tips} retry={weather.retry} />
-      <div className="outfit-tabs" role="tablist" aria-label="옷차림 스타일" data-outfit-scroll onKeyDown={(event) => {
+      <div className="outfit-tabs" role="tablist" aria-label="옷차림 스타일" data-outfit-scroll {...tabDrag} onKeyDown={(event) => {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
         event.preventDefault()
         const index = tabs.findIndex(([key]) => key === tab)
@@ -317,10 +400,7 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
           <p>{recommendation.reason || '추천에 필요한 날씨 정보가 부족해요.'}</p>
         )}
         <div className="outfit-recommendation-controls">
-          <button
-            type="button" className="outfit-toggle" role="switch" aria-checked={store.recommendations} aria-controls={id + '-cards'}
-            onClick={toggleRecommendations}
-          ><RecommendationIcon />AI 추천 코디<span className="outfit-toggle-track" aria-hidden="true" /></button>
+          <RecommendationToggle enabled={store.recommendations} cardsId={id + '-cards'} onToggle={toggleRecommendations} />
           <div className="outfit-gender" role="group" aria-label="추천 코디 성별">
             {(['men', 'women'] as const).map((gender) => (
               <button key={gender} type="button" aria-pressed={store.gender === gender} onClick={() => commit({ ...store, gender })}>
