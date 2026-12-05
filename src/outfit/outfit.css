@@ -91,24 +91,17 @@
 .outfit-weather-tips {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  align-items: center;
+  align-items: baseline;
   gap: .85rem;
   padding: .7rem 1.15rem;
   border-top: 1px solid var(--border);
   background: var(--accent-soft);
   font-size: .82rem;
-  white-space: nowrap;
 }
 
-.outfit-tips-content, .outfit-weather-chips { display: flex; align-items: center; gap: .7rem; }
-.outfit-tips-content {
-  overflow-x: auto;
-  overscroll-behavior-inline: contain;
-  scrollbar-width: none;
-}
-.outfit-tips-content::-webkit-scrollbar { display: none; }
-.outfit-tips-content:focus-visible { outline-offset: -3px; }
-.outfit-tips-content > * { flex: none; }
+.outfit-weather-tips > strong { white-space: nowrap; }
+.outfit-tips-content, .outfit-weather-chips { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; }
+.outfit-tips-content { word-break: keep-all; overflow-wrap: anywhere; }
 .outfit-tips-content p { font-weight: 400; color: #304a6f; }
 .outfit-weather-chips li {
   display: flex;

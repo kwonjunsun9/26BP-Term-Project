@@ -93,7 +93,7 @@ export default function OutfitWeather({ district, current, status, tips, retry }
       </div>
       <div className="outfit-weather-tips">
         <strong>외출 Tip</strong>
-        <div className="outfit-tips-content" role="group" aria-label="외출 안내" tabIndex={0} data-outfit-scroll>
+        <div className="outfit-tips-content">
           {comment && <p>{comment.summary} {comment.tip}</p>}
           {status === 'loading' && <p role="status">날씨를 불러오는 중이에요.</p>}
           {status === 'error' && (
