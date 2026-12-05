@@ -1,3 +1,57 @@
+.outfit-page > .page-heading { column-gap: 1rem; }
+
+.outfit-date {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: .54rem;
+  min-height: 2.25rem;
+  padding: .25rem .8rem;
+  border: 1px solid #c5d2e8;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: .94rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .015em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.outfit-date-weekday { font-size: .85em; }
+
+.outfit-date-calendar {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 1rem;
+  height: .95rem;
+  border: 1.5px solid currentColor;
+  border-radius: .2rem;
+  color: var(--accent);
+}
+
+.outfit-date-calendar::before {
+  content: "";
+  position: absolute;
+  inset: 3px 0 auto;
+  border-top: 1.4px solid currentColor;
+}
+
+.outfit-date-calendar::after {
+  content: "";
+  position: absolute;
+  left: 2.3px;
+  top: 6px;
+  width: 1.65px;
+  height: 1.65px;
+  border-radius: .45px;
+  background: currentColor;
+  box-shadow: 3.55px 0, 7.1px 0, 0 3.55px, 3.55px 3.55px, 7.1px 3.55px;
+}
+
 .outfit-view {
   --outfit-head: 2.2rem;
   --outfit-piece-gap: .75rem;
@@ -512,6 +566,9 @@
 .outfit-range input::-moz-range-thumb { width: 1rem; height: 1rem; border: 2px solid #fff; border-radius: 50%; background: var(--accent); }
 
 @media (max-width: 46rem) {
+  .outfit-page > .page-heading { column-gap: .6rem; }
+  .outfit-date { gap: .4rem; min-height: 1.95rem; padding: .2rem .63rem; font-size: .82rem; }
+  .outfit-date-calendar { transform: scale(.9); }
   .outfit-weather-main { align-items: flex-start; flex-direction: column; padding: .75rem; }
   .outfit-weather-metrics { width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .outfit-weather-metrics div { padding-inline: .15rem; }

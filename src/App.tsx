@@ -3,6 +3,7 @@ import { ChevronDown, CloudSun, LocateFixed, Newspaper, Shirt } from 'lucide-rea
 import { findAdministrativeDistrict } from './administrativeDistrict'
 import wonWordmark from './assets/won-wordmark.webp'
 import LoginMenu from './LoginMenu'
+import OutfitDate from './outfit/OutfitDate'
 import OutfitPanel from './outfit/OutfitPanel'
 import { sampleNews } from './sampleData'
 import WeatherPanel from './WeatherPanel'
@@ -267,6 +268,7 @@ export default function App() {
           <>
             <div className="page-heading">
               <h1 id="page-title">오늘의 옷차림</h1>
+              <OutfitDate />
             </div>
 
             <OutfitPanel
