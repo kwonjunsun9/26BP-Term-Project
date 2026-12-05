@@ -7,6 +7,7 @@ export type PersonalOutfit = {
   style: OutfitStyle
   pieces: Pieces
   photo: string
+  recommendationId?: string
 }
 export type OutfitStore = {
   outfits: PersonalOutfit[]

@@ -6,7 +6,7 @@ import { outfitStyles, pieceKinds, pieceLabels } from './recommendation'
 import type { OutfitStyle, PieceKind, Pieces } from './recommendation'
 import type { PersonalOutfit } from './outfitStore'
 
-export type OutfitDraft = Omit<PersonalOutfit, 'id'>
+export type OutfitDraft = Omit<PersonalOutfit, 'id' | 'recommendationId'>
 
 type EditorProps = {
   initial: OutfitDraft

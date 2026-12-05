@@ -228,10 +228,12 @@ export function replaceOutfitRecommendation(
   gender: Gender,
   outfits: readonly RecommendedOutfit[],
   round: number,
+  replaceId?: string,
 ) {
   const { photos: [photo] } = pickPhotos(feelsLike, catalogStyles[style], gender, {
     count: 1,
     exclude: outfits.map(({ id }) => id),
+    replaceId,
     round,
   })
   return photo ? buildOutfit(photo, style, round) : undefined

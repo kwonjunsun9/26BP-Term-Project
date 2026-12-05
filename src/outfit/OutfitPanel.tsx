@@ -37,6 +37,10 @@ const sheets = import.meta.glob<string>('../assets/outfit-*.webp', { query: '?ur
 type EditorSession = { initial: OutfitDraft; editing?: string; favorite: boolean }
 type ReplacementSet = { key: string; outfits: RecommendedOutfit[]; round: number }
 
+function newOutfitId() {
+  return crypto.randomUUID?.() ?? (Date.now().toString(36) + Math.random().toString(36).slice(2))
+}
+
 export default function OutfitPanel({ district, position, fallbackAttempt }: {
   district: string
   position: WeatherPosition | null
@@ -63,7 +67,9 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
   const activeReplacements = replacements?.key === recommendationKey ? replacements : null
   const currentOutfits = activeReplacements?.outfits ?? recommendation.outfits
   const recommended = store.recommendations ? currentOutfits : []
-  const personal = store.outfits.filter((outfit) => tab === 'favorites' ? store.favorites.includes(outfit.id) : outfit.style === tab)
+  const personal = store.outfits.filter((outfit) => tab === 'favorites'
+    ? store.favorites.includes(outfit.id)
+    : !outfit.recommendationId && outfit.style === tab)
   const showRecommendations = store.recommendations && tab !== 'favorites' && weather.status === 'ready'
   const hasTemperature = feelsLike != null && Number.isFinite(feelsLike)
 
@@ -92,8 +98,11 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
   function refreshCard(index: number) {
     if (feelsLike == null || tab === 'favorites' || !recommendation.canRefresh) return
     const nextRound = (activeReplacements?.round ?? round) + 1
-    const replacement = replaceOutfitRecommendation(feelsLike, tab, store.gender, recommended, nextRound)
-    if (!replacement) return
+    const replacement = replaceOutfitRecommendation(feelsLike, tab, store.gender, recommended, nextRound, recommended[index]?.id)
+    if (!replacement) {
+      setStatus({ text: '이 카드를 바꿀 다른 추천 코디가 없어요.', visible: true })
+      return
+    }
     setReplacements({ key: recommendationKey, outfits: recommended.map((outfit, slot) => slot === index ? replacement : outfit), round: nextRound })
     setStatus({ text: `${index + 1}번 추천 코디를 바꿨어요.`, visible: false })
   }
@@ -107,7 +116,7 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
 
   function saveOutfit(draft: OutfitDraft) {
     if (!editor) return
-    const outfitId = editor.editing ?? (crypto.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2))
+    const outfitId = editor.editing ?? newOutfitId()
     const outfit = { ...draft, id: outfitId }
     commit({
       ...store,
@@ -132,11 +141,28 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
     requestAnimationFrame(() => document.getElementById(id + '-add')?.focus({ preventScroll: true }))
   }
 
-  function changeFavorite(outfitId: string) {
-    const saved = store.favorites.includes(outfitId)
+  function addRecommendationFavorite(suggestion: RecommendedOutfit) {
+    const outfit: PersonalOutfit = {
+      id: newOutfitId(),
+      title: 'AI 추천 코디',
+      style: suggestion.styles[0] ?? 'daily',
+      pieces: suggestion.pieces,
+      photo: '',
+      recommendationId: suggestion.id,
+    }
     commit({
       ...store,
-      favorites: saved ? store.favorites.filter((favorite) => favorite !== outfitId) : [...store.favorites, outfitId],
+      outfits: [...store.outfits, outfit],
+      favorites: [...store.favorites, outfit.id],
+    }, '코디를 즐겨찾기에 추가했어요.')
+  }
+
+  function changeFavorite(outfit: PersonalOutfit) {
+    const saved = store.favorites.includes(outfit.id)
+    commit({
+      ...store,
+      outfits: saved && outfit.recommendationId ? store.outfits.filter(({ id }) => id !== outfit.id) : store.outfits,
+      favorites: saved ? store.favorites.filter((favorite) => favorite !== outfit.id) : [...store.favorites, outfit.id],
     }, saved ? '즐겨찾기에서 해제했어요.' : '즐겨찾기에 추가했어요.')
     if (tab === 'favorites' && saved) requestAnimationFrame(() => document.getElementById(id + '-add')?.focus({ preventScroll: true }))
   }
@@ -147,7 +173,15 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
     if (!details) return null
     const title = outfit?.title ?? 'AI 추천 코디'
     const label = title || '이름 없는 코디'
-    const favorite = outfit ? store.favorites.includes(outfit.id) : false
+    const favoriteOutfit = outfit ?? (suggestion && store.outfits.find((saved) =>
+      saved.recommendationId === suggestion.id && saved.style === suggestion.styles[0] && pieceKinds.every((kind) => {
+        const current = suggestion.pieces[kind]
+        const stored = saved.pieces[kind]
+        return current?.[0] === stored?.[0] && current?.[1] === stored?.[1]
+      }),
+    ))
+    const favorite = Boolean(favoriteOutfit && store.favorites.includes(favoriteOutfit.id))
+    const hidePhoto = Boolean(outfit?.recommendationId && !outfit.photo)
     const sheet = suggestion ? sheets[`../assets/outfit-${suggestion.sheet}.webp`] : undefined
     const cardPhoto = suggestion && sheet
       ? { backgroundImage: `url("${sheet}")`, backgroundPosition: `${(suggestion.slot % 3) * 50}% ${Math.floor(suggestion.slot / 3) * 100}%` }
@@ -156,13 +190,16 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
     const photoDescription = [details.pieces.outer, details.pieces.top, details.pieces.bottom].map((piece) => piece?.join(' ')).filter(Boolean).join(', ')
 
     return (
-      <article key={suggestion ? `recommendation-${index}` : details.id} id={id + '-' + details.id} tabIndex={-1} aria-label={suggestion ? `${label}, ${pieceDescription}` : label} className="outfit-card">
+      <article key={suggestion ? `recommendation-${index}` : details.id} id={id + '-' + details.id} tabIndex={-1} aria-label={suggestion ? `${label}, ${pieceDescription}` : label} className={hidePhoto ? 'outfit-card outfit-card-compact' : 'outfit-card'}>
         <header className="outfit-card-heading">
           {outfit && <button type="button" className="outfit-icon-button outfit-remove" aria-label={`${label} 삭제`} onClick={() => deleteOutfit(outfit.id)}><X size={17} aria-hidden="true" /></button>}
           {title && <h2>{suggestion && <RecommendationIcon />}{title}</h2>}
+          {suggestion && recommendation.canRefresh && index !== undefined && (
+            <button type="button" className="outfit-icon-button" aria-label={`${index + 1}번 추천 코디 새로고침`} title="이 카드의 추천 코디 새로고침" onClick={() => refreshCard(index)}><RefreshCw size={17} aria-hidden="true" /></button>
+          )}
           <div className="outfit-card-actions">
-            {suggestion && recommendation.canRefresh && index !== undefined && (
-              <button type="button" className="outfit-icon-button" aria-label={`${index + 1}번 추천 코디 새로고침`} title="이 카드의 추천 코디 새로고침" onClick={() => refreshCard(index)}><RefreshCw size={17} aria-hidden="true" /></button>
+            {suggestion && (
+              <button type="button" className="outfit-icon-button" aria-label={`${pieceDescription} 추천 코디 불러오기`} aria-haspopup="dialog" title="코디를 불러와 수정하고 저장" onClick={() => startAdding(suggestion)}><Pencil size={17} aria-hidden="true" /></button>
             )}
             {outfit && (
               <button type="button" className="outfit-icon-button" aria-label={`${label} 수정`} aria-haspopup="dialog" onClick={() => setEditor({ initial: outfit, editing: outfit.id, favorite: false })}><Pencil size={17} aria-hidden="true" /></button>
@@ -170,16 +207,19 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
             <button
               type="button"
               className="outfit-icon-button outfit-star"
-              aria-label={suggestion ? `${pieceDescription} 추천 코디 불러오기` : `${label} 즐겨찾기 ${favorite ? '해제' : '추가'}`}
-              aria-haspopup={suggestion ? 'dialog' : undefined}
-              aria-pressed={outfit ? favorite : undefined}
-              onClick={() => suggestion ? startAdding(suggestion) : changeFavorite(details.id)}
+              aria-label={suggestion ? `${pieceDescription} 추천 코디 즐겨찾기` : `${label} 즐겨찾기 ${favorite ? '해제' : '추가'}`}
+              aria-pressed={favorite}
+              title={favorite ? '즐겨찾기 해제' : '즐겨찾기 추가'}
+              onClick={() => {
+                if (favoriteOutfit) changeFavorite(favoriteOutfit)
+                else if (suggestion) addRecommendationFavorite(suggestion)
+              }}
             ><Star size={20} aria-hidden="true" /></button>
           </div>
         </header>
         {cardPhoto ? (
           <div className="outfit-photo outfit-photo-sheet" style={cardPhoto} role="img" aria-label={`코디 사진, ${photoDescription}`} />
-        ) : (
+        ) : !hidePhoto && (
           <div className="outfit-photo">
             {outfit?.photo ? <img src={outfit.photo} alt={`${outfit.title || '내 옷차림'} 사진`} draggable={false} /> : <Shirt size={38} aria-hidden="true" />}
           </div>
