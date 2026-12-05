@@ -349,7 +349,7 @@ function formatTemperature(value: number | null, unit = '°') {
 }
 
 function formatRainfall(rainfall: string | null) {
-  return rainfall?.replace(/^(\d+(?:\.\d+)?)(?:\s*mm)?$/, (_, amount) => String(Math.round(Number(amount)))) ?? '미제공'
+  return rainfall?.replace(/^(\d+(?:\.\d+)?)\s*mm$/, '$1') ?? '미제공'
 }
 
 function formatUvIndex(index: number | null) {
