@@ -1,19 +1,12 @@
 import { useId, useState } from 'react'
 import { BriefcaseBusiness, Footprints, Heart, Pencil, Plus, RefreshCw, Shirt, Star, X } from 'lucide-react'
-import coldSheet from '../assets/outfit-cold.webp'
-import coolSheet from '../assets/outfit-cool.webp'
-import mildSheet from '../assets/outfit-mild.webp'
-import warmSheet from '../assets/outfit-warm.webp'
-import referenceSheet from '../assets/outfit-reference.webp'
-import colorSheet from '../assets/outfit-color.webp'
-import styleSheet from '../assets/outfit-style.webp'
 import type { WeatherPosition } from '../weather'
 import OutfitCarousel from './OutfitCarousel'
 import OutfitEditor from './OutfitEditor'
 import type { OutfitDraft } from './OutfitEditor'
 import OutfitWeather, { useOutfitWeather } from './OutfitWeather'
 import { colorChipStyle } from './outfitColors'
-import { readOutfitRound, readOutfitStore, writeOutfitStore } from './outfitStore'
+import { advanceOutfitRound, readOutfitRound, readOutfitStore, writeOutfitStore } from './outfitStore'
 import type { OutfitStore, PersonalOutfit } from './outfitStore'
 import { getOutfitRecommendation, outfitStyles, pieceKinds, pieceLabels, replaceOutfitRecommendation } from './recommendation'
 import type { OutfitStyle, OutfitTab, RecommendedOutfit } from './recommendation'
@@ -39,7 +32,7 @@ function JacketIcon() {
 
 const tabIcons = { daily: Shirt, work: BriefcaseBusiness, relaxed: HoodieIcon, date: Heart, formal: JacketIcon, sport: Footprints, favorites: Star }
 const tabs = [...Object.entries(outfitStyles), ['favorites', '즐겨찾기']] as [OutfitTab, string][]
-const sheets = { cold: coldSheet, cool: coolSheet, mild: mildSheet, warm: warmSheet, reference: referenceSheet, color: colorSheet, style: styleSheet }
+const sheets = import.meta.glob<string>('../assets/outfit-*.webp', { query: '?url', import: 'default', eager: true })
 
 type EditorSession = { initial: OutfitDraft; editing?: string; favorite: boolean }
 type ReplacementSet = { key: string; outfits: RecommendedOutfit[]; round: number }
@@ -52,21 +45,27 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
   const id = useId()
   const [store, setStore] = useState(readOutfitStore)
   const [tab, setTab] = useState<OutfitTab>('daily')
-  const [round] = useState(readOutfitRound)
+  const [round, setRound] = useState(readOutfitRound)
   const [replacements, setReplacements] = useState<ReplacementSet | null>(null)
   const [editor, setEditor] = useState<EditorSession | null>(null)
   const [status, setStatus] = useState({ text: '', visible: false })
   const weather = useOutfitWeather(position, fallbackAttempt)
-  const recommendation = getOutfitRecommendation({
-    feelsLike: weather.current?.feelsLike,
+  const feelsLike = weather.current?.feelsLike
+  const recommendationWeather = {
+    feelsLike,
     pm10Grade: weather.current?.airQuality?.pm10?.grade,
     windSpeed: weather.current?.windSpeed,
     rainfall: weather.rainfall,
-  }, { style: tab === 'favorites' ? null : tab, round })
-  const recommendationKey = `${tab}:${recommendation.outfits.map(({ id }) => id).join(',')}`
+  }
+  const recommendationSettings = { style: tab === 'favorites' ? null : tab, gender: store.gender, round }
+  const recommendation = getOutfitRecommendation(recommendationWeather, recommendationSettings)
+  const recommendationKey = `${store.gender}:${tab}:${feelsLike}:${recommendation.outfits.map(({ id }) => id).join(',')}`
   const activeReplacements = replacements?.key === recommendationKey ? replacements : null
-  const recommended = store.recommendations ? activeReplacements?.outfits ?? recommendation.outfits : []
+  const currentOutfits = activeReplacements?.outfits ?? recommendation.outfits
+  const recommended = store.recommendations ? currentOutfits : []
   const personal = store.outfits.filter((outfit) => tab === 'favorites' ? store.favorites.includes(outfit.id) : outfit.style === tab)
+  const showRecommendations = store.recommendations && tab !== 'favorites' && weather.status === 'ready'
+  const hasTemperature = feelsLike != null && Number.isFinite(feelsLike)
 
   function commit(next: OutfitStore, message = '') {
     setStore(next)
@@ -74,11 +73,27 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
     setStatus({ text: saved ? message : `${message} 브라우저 저장 공간에 기록하지 못해 현재 화면에만 반영됐어요.`.trim(), visible: !saved })
   }
 
+  function toggleRecommendations() {
+    const enabled = !store.recommendations
+    if (enabled) {
+      const previousIds = new Set(currentOutfits.map(({ id }) => id))
+      let nextRound = advanceOutfitRound(recommendation.canRefresh ? currentOutfits.length : 1)
+      while (recommendation.canRefresh && getOutfitRecommendation(recommendationWeather, {
+        ...recommendationSettings, round: nextRound,
+      }).outfits.every(({ id }) => previousIds.has(id))) {
+        nextRound = advanceOutfitRound()
+      }
+      setRound(nextRound)
+      setReplacements(null)
+    }
+    commit({ ...store, recommendations: enabled })
+  }
+
   function refreshCard(index: number) {
-    const feelsLike = weather.current?.feelsLike
-    if (feelsLike == null || tab === 'favorites') return
+    if (feelsLike == null || tab === 'favorites' || !recommendation.canRefresh) return
     const nextRound = (activeReplacements?.round ?? round) + 1
-    const replacement = replaceOutfitRecommendation(feelsLike, tab, recommended, index, nextRound)
+    const replacement = replaceOutfitRecommendation(feelsLike, tab, store.gender, recommended, nextRound)
+    if (!replacement) return
     setReplacements({ key: recommendationKey, outfits: recommended.map((outfit, slot) => slot === index ? replacement : outfit), round: nextRound })
     setStatus({ text: `${index + 1}번 추천 코디를 바꿨어요.`, visible: false })
   }
@@ -133,10 +148,12 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
     const title = outfit?.title ?? 'AI 추천 코디'
     const label = title || '이름 없는 코디'
     const favorite = outfit ? store.favorites.includes(outfit.id) : false
-    const cardPhoto = suggestion
-      ? { backgroundImage: `url("${sheets[suggestion.sheet]}")`, backgroundPosition: `${(suggestion.slot % 3) * 50}% ${Math.floor(suggestion.slot / 3) * 100}%` }
+    const sheet = suggestion ? sheets[`../assets/outfit-${suggestion.sheet}.webp`] : undefined
+    const cardPhoto = suggestion && sheet
+      ? { backgroundImage: `url("${sheet}")`, backgroundPosition: `${(suggestion.slot % 3) * 50}% ${Math.floor(suggestion.slot / 3) * 100}%` }
       : undefined
     const pieceDescription = pieceKinds.map((kind) => details.pieces[kind]?.[0]).filter(Boolean).join(', ')
+    const photoDescription = [details.pieces.outer, details.pieces.top, details.pieces.bottom].map((piece) => piece?.join(' ')).filter(Boolean).join(', ')
 
     return (
       <article key={suggestion ? `recommendation-${index}` : details.id} id={id + '-' + details.id} tabIndex={-1} aria-label={suggestion ? `${label}, ${pieceDescription}` : label} className="outfit-card">
@@ -144,7 +161,7 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
           {outfit && <button type="button" className="outfit-icon-button outfit-remove" aria-label={`${label} 삭제`} onClick={() => deleteOutfit(outfit.id)}><X size={17} aria-hidden="true" /></button>}
           {title && <h2>{suggestion && <RecommendationIcon />}{title}</h2>}
           <div className="outfit-card-actions">
-            {suggestion && index !== undefined && (
+            {suggestion && recommendation.canRefresh && index !== undefined && (
               <button type="button" className="outfit-icon-button" aria-label={`${index + 1}번 추천 코디 새로고침`} title="이 카드의 추천 코디 새로고침" onClick={() => refreshCard(index)}><RefreshCw size={17} aria-hidden="true" /></button>
             )}
             {outfit && (
@@ -161,7 +178,7 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
           </div>
         </header>
         {cardPhoto ? (
-          <div className="outfit-photo outfit-photo-sheet" style={cardPhoto} role="img" aria-label={`코디 색 조합 예시, ${pieceDescription}`} />
+          <div className="outfit-photo outfit-photo-sheet" style={cardPhoto} role="img" aria-label={`코디 사진, ${photoDescription}`} />
         ) : (
           <div className="outfit-photo">
             {outfit?.photo ? <img src={outfit.photo} alt={`${outfit.title || '내 옷차림'} 사진`} draggable={false} /> : <Shirt size={38} aria-hidden="true" />}
@@ -208,17 +225,27 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
         })}
       </div>
       <div className="outfit-toolbar">
-        {store.recommendations && tab !== 'favorites' && weather.status === 'ready' && (
+        {showRecommendations && (recommendation.reason || !hasTemperature) && (
           <p>{recommendation.reason || '추천에 필요한 날씨 정보가 부족해요.'}</p>
         )}
         <div className="outfit-recommendation-controls">
           <button
             type="button" className="outfit-toggle" role="switch" aria-checked={store.recommendations} aria-controls={id + '-cards'}
-            onClick={() => commit({ ...store, recommendations: !store.recommendations })}
+            onClick={toggleRecommendations}
           ><RecommendationIcon />AI 추천 코디<span className="outfit-toggle-track" aria-hidden="true" /></button>
+          <div className="outfit-gender" role="group" aria-label="추천 코디 성별">
+            {(['men', 'women'] as const).map((gender) => (
+              <button key={gender} type="button" aria-pressed={store.gender === gender} onClick={() => commit({ ...store, gender })}>
+                {gender === 'men' ? '남성' : '여성'}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
       <section id={id + '-panel'} role="tabpanel" aria-labelledby={id + '-tab-' + tab}>
+        {showRecommendations && hasTemperature && !recommended.length && (
+          <p className="outfit-empty">이 날씨에 맞는 코디 사진을 준비하고 있어요.</p>
+        )}
         <OutfitCarousel id={id + '-cards'} key={`${store.recommendations}:${recommendationKey}`}>
           {recommended.map((suggestion, index) => renderCard({ suggestion, index }))}
           {personal.map((outfit) => renderCard({ outfit }))}

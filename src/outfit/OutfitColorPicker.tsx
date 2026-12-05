@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { ChevronLeft, Plus, X } from 'lucide-react'
-import { normalizeHex, outfitColors, outfitColorValue } from './outfitColors'
+import { normalizeHex, outfitColors, outfitColorValue, outfitPaletteName } from './outfitColors'
 
 type Hsv = { h: number; s: number; v: number }
 
@@ -40,6 +40,7 @@ export default function OutfitColorPicker({ label, selected, colors, choose, add
   const dialog = useRef<HTMLDialogElement>(null)
   const addButton = useRef<HTMLButtonElement>(null)
   const input = useRef<HTMLInputElement>(null)
+  const selectedName = outfitPaletteName(selected)
   const initialHex = outfitColorValue(selected).toUpperCase() || '#783737'
   const [editing, setEditing] = useState(false)
   const [hex, setHex] = useState(initialHex)
@@ -136,7 +137,7 @@ export default function OutfitColorPicker({ label, selected, colors, choose, add
           <div className="outfit-palette-grid" aria-label="색상 목록">
             {[...Object.keys(outfitColors), ...colors].map((name) => (
               <div className="outfit-palette-item" key={name}>
-                <button type="button" className="outfit-palette-choice" aria-pressed={name === selected} onClick={() => choose(name)}>
+                <button type="button" className="outfit-palette-choice" aria-pressed={name === selectedName} onClick={() => choose(name)}>
                   <span className="outfit-color-dot" style={{ backgroundColor: outfitColorValue(name) }} aria-hidden="true" />
                   {name}
                 </button>

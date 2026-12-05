@@ -1,4 +1,5 @@
 import type { OutfitStyle, Pieces } from './recommendation'
+import type { Gender } from './outfit-photo-catalog'
 
 export type PersonalOutfit = {
   id: string
@@ -12,12 +13,13 @@ export type OutfitStore = {
   favorites: string[]
   colors: string[]
   recommendations: boolean
+  gender: Gender
 }
 
 const key = 'today-outfit.outfits'
 
 export function readOutfitStore(): OutfitStore {
-  const empty = { outfits: [], favorites: [], colors: [], recommendations: true }
+  const empty: OutfitStore = { outfits: [], favorites: [], colors: [], recommendations: true, gender: 'men' }
   try {
     const value = JSON.parse(localStorage.getItem(key) ?? 'null') as Partial<OutfitStore> | null
     return {
@@ -25,6 +27,7 @@ export function readOutfitStore(): OutfitStore {
       favorites: Array.isArray(value?.favorites) ? value.favorites : [],
       colors: Array.isArray(value?.colors) ? value.colors : [],
       recommendations: value?.recommendations !== false,
+      gender: value?.gender === 'women' ? 'women' : empty.gender,
     }
   } catch {
     return empty
@@ -43,7 +46,7 @@ export function writeOutfitStore(store: OutfitStore) {
 const roundKey = 'today-outfit.recommendation-round'
 let currentRound: number | undefined
 
-function advanceOutfitRound() {
+export function advanceOutfitRound(step = 1) {
   if (currentRound === undefined) {
     let previous = -1
     try {
@@ -55,7 +58,7 @@ function advanceOutfitRound() {
     }
     currentRound = previous
   }
-  currentRound = (currentRound + 1) % 1_000_000
+  currentRound = (currentRound + step) % 1_000_000
   try {
     localStorage.setItem(roundKey, String(currentRound))
   } catch {
