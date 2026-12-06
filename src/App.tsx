@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronDown, CloudSun, LocateFixed, Newspaper, Shirt } from 'lucide-react'
+import { onAuthStateChanged } from 'firebase/auth'
+import type { User } from 'firebase/auth'
 import { findAdministrativeDistrict } from './administrativeDistrict'
 import wonWordmark from './assets/won-wordmark.webp'
 import LoginMenu from './LoginMenu'
+import { auth } from './firebase'
 import OutfitDate from './outfit/OutfitDate'
 import OutfitPanel from './outfit/OutfitPanel'
 import { sampleNews } from './sampleData'
@@ -39,6 +42,7 @@ function readSelectedRegion(): WeatherRegion {
 }
 
 export default function App() {
+  const [user, setUser] = useState<User | null | undefined>(auth ? undefined : null)
   const [{ page, swipeDirection }, setNavigation] = useState<{
     page: Page
     swipeDirection: SwipeDirection | null
@@ -55,6 +59,10 @@ export default function App() {
   const previousPage = useRef(page)
   const swipeStart = useRef<{ x: number; y: number; identifier: number } | null>(null)
   const pendingSwipe = useRef<{ page: Page; direction: SwipeDirection } | null>(null)
+
+  useEffect(() => {
+    if (auth) return onAuthStateChanged(auth, setUser)
+  }, [])
 
   useEffect(() => {
     function handleHashChange() {
@@ -198,7 +206,7 @@ export default function App() {
                 </a>
               ))}
             </nav>
-            <LoginMenu />
+            <LoginMenu user={user} />
           </div>
         </div>
       </header>
@@ -271,11 +279,15 @@ export default function App() {
               <OutfitDate />
             </div>
 
-            <OutfitPanel
-              district={displayedLocation.district}
-              position={weatherPosition}
-              fallbackAttempt={fallbackAttempt}
-            />
+            {user === undefined ? <p role="status">로그인 상태를 확인하고 있어요.</p> : (
+              <OutfitPanel
+                key={user ? `account:${user.uid}` : 'guest'}
+                uid={user?.uid}
+                district={displayedLocation.district}
+                position={weatherPosition}
+                fallbackAttempt={fallbackAttempt}
+              />
+            )}
           </>
         )}
 

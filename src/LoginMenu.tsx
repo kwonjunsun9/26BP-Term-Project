@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { FirebaseError } from 'firebase/app'
-import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth'
+import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth'
 import { UserRound, X } from 'lucide-react'
 import googleMark from './assets/google-mark.webp'
 import { auth } from './firebase'
 import type { User } from 'firebase/auth'
 
-export default function LoginMenu() {
-  const [user, setUser] = useState<User | null | undefined>(auth ? undefined : null)
+export default function LoginMenu({ user }: { user: User | null | undefined }) {
   const [mode, setMode] = useState<'hover' | 'click' | null>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
@@ -25,12 +24,7 @@ export default function LoginMenu() {
     if (restoreFocus) trigger.current?.focus({ preventScroll: true })
   }, [])
 
-  useEffect(() => {
-    if (auth) return onAuthStateChanged(auth, (nextUser) => {
-      setUser(nextUser)
-      setFailedPhoto(undefined)
-    })
-  }, [])
+  useEffect(() => setFailedPhoto(undefined), [user?.uid])
 
   useEffect(() => {
     if (!mode) return
