@@ -165,7 +165,7 @@ function baseOutfits({ feelsLike }: RecommendationWeather, { sensitivity, style,
   }
 
   const adjusted = temperatureStrategies[sensitivity](feelsLike)
-  const { photos, canRefresh } = pickPhotos(adjusted, catalogStyles[style], gender, { round })
+  const { photos, canRefresh } = pickPhotos(adjusted, catalogStyles[style], gender, { count: 2, round })
   const guide = guides.find(({ below }) => adjusted < below)
   return {
     outfits: photos.map((photo, index) => buildOutfit(photo, style, round + index)),

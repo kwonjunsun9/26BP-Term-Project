@@ -147,7 +147,7 @@ test('refreshes only from spare photos and keeps the selected photo names fixed'
   const weather = { feelsLike: 14 }
   const results = getOutfitRecommendation(weather, { style: 'formal', gender: 'men' })
   const { outfits, canRefresh } = results
-  assert.equal(outfits.length, 3)
+  assert.equal(outfits.length, 2)
   assert.equal(canRefresh, true)
   const next = getOutfitRecommendation(weather, { style: 'formal', gender: 'men', round: 1 })
   assert.ok(next.outfits.some(({ id }) => !outfits.some((outfit) => outfit.id === id)))

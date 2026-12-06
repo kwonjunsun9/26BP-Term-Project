@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import OutfitCarousel from './OutfitCarousel'
 import { OutfitPhoto, OutfitPieces, RecommendationIcon } from './OutfitCardContent'
 import { readOutfitDate, useOutfitDate } from './OutfitDate'
+import { outfitDisplayTitle } from './outfitStore'
 import type { OutfitRecord, OutfitStore } from './outfitStore'
 
 const weekdays = ['일', '월', '화', '수', '목', '금', '토']
@@ -25,7 +26,8 @@ export function outfitRecordDateLabel(value: string) {
 }
 
 export function OutfitRecordHeading({ record }: { record: OutfitRecord }) {
-  if (record.title) return <h3>{record.title}</h3>
+  const title = outfitDisplayTitle(record)
+  if (title) return <h3>{title}</h3>
   if (record.suggested && record.catalogPhoto) return <h3><RecommendationIcon />AI 추천 코디</h3>
   return null
 }

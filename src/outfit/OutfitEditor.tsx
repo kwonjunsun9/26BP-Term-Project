@@ -6,7 +6,7 @@ import { colorChipStyle } from './outfitColors'
 import { customPieceValue, isListedPiece, pieceOptionGroups } from './outfitPieceOptions'
 import { outfitStyles, pieceKinds, pieceLabels } from './recommendation'
 import type { OutfitStyle, PieceKind, Pieces } from './recommendation'
-import { matchingCatalogPhoto } from './outfitStore'
+import { findCatalogPhoto, matchingCatalogPhoto } from './outfitStore'
 import type { PersonalOutfit } from './outfitStore'
 
 export type OutfitDraft = Omit<PersonalOutfit, 'id' | 'recommendationId'>
@@ -52,11 +52,15 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, co
   const [hiddenKinds, setHiddenKinds] = useState<PieceKind[]>(editing ? pieceKinds.filter((kind) => !initial.pieces[kind]) : [])
   const [customKinds, setCustomKinds] = useState<PieceKind[]>([])
   const [photo, setPhoto] = useState(initial.photo)
-  const [catalogPhoto, setCatalogPhoto] = useState(initial.catalogPhoto)
+  const [catalogPhoto, setCatalogPhoto] = useState(() => initial.catalogPhoto && {
+    ...initial.catalogPhoto,
+    shoeName: initial.catalogPhoto.shoeName ?? initial.pieces.shoes?.[0].trim() ?? '',
+  })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [colorFor, setColorFor] = useState<PieceKind | null>(null)
-  const preview = photoForPieces(pieces) && catalogPhotoPreview
+  const catalogEntry = findCatalogPhoto(catalogPhoto)
+  const preview = matchingCatalogPhoto(pieces, catalogPhoto) && catalogPhotoPreview
   const hasPhoto = Boolean(photo || preview)
 
   useEffect(() => {
@@ -70,13 +74,6 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, co
 
   function updatePiece(kind: PieceKind, value: string, color: string) {
     setPieces((previous) => ({ ...previous, [kind]: [value, color] }))
-  }
-
-  function photoForPieces(draftPieces: Pieces) {
-    const shoeName = draftPieces.shoes?.[0].trim() ?? ''
-    const initialShoeName = initial.pieces.shoes?.[0].trim() ?? ''
-    if (shoeName !== initialShoeName) return
-    return matchingCatalogPhoto(draftPieces, catalogPhoto)
   }
 
   function choosePiece(kind: PieceKind, value: string) {
@@ -133,7 +130,7 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, co
           setError('의상은 한 가지 이상 골라 주세요.')
           return
         }
-        save({ title: title.trim(), style, pieces: chosen, photo, catalogPhoto: photoForPieces(chosen) })
+        save({ title: title.trim(), style, pieces: chosen, photo, catalogPhoto })
       }}>
         <label className="outfit-field">
           스타일
@@ -152,7 +149,8 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, co
             const [name = '', color = ''] = pieces[kind] ?? []
             const custom = customKinds.includes(kind)
             const originalName = initial.pieces[kind]?.[0] ?? ''
-            const currentNames = [...new Set([originalName, name])].filter((item) => item && !isListedPiece(kind, item))
+            const catalogName = (kind === 'shoes' ? catalogPhoto?.shoeName : catalogEntry?.[kind]?.name) ?? ''
+            const currentNames = [...new Set([originalName, name, catalogName])].filter((item) => item && !isListedPiece(kind, item))
             const fieldId = id + kind
             return (
               <div className="outfit-piece-field" key={kind}>

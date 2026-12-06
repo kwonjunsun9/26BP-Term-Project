@@ -2,36 +2,28 @@ import type { OutfitStyle, PieceKind, Pieces } from './recommendation'
 import { pieceKinds } from './recommendation'
 import { photoCatalog } from './outfit-photo-catalog'
 import type { Gender, ReadyPhoto } from './outfit-photo-catalog'
-import { outfitColorValue } from './outfitColors'
 
-export type CatalogPhoto = Pick<ReadyPhoto, 'sheet' | 'slot'>
+export type CatalogPhoto = Pick<ReadyPhoto, 'sheet' | 'slot'> & { shoeName?: string }
 
-function colorKey(color = '') {
-  return (outfitColorValue(color) || color).toLowerCase()
+export function findCatalogPhoto(photo?: CatalogPhoto) {
+  return photo && photoCatalog.find(({ sheet, slot }) => sheet === photo.sheet && slot === photo.slot)
 }
 
 export function matchingCatalogPhoto(pieces: Pieces, photo?: CatalogPhoto) {
-  if (!photo) return
-  const original = photoCatalog.find(({ sheet, slot }) => sheet === photo.sheet && slot === photo.slot)
-  if (!original) return
+  const original = findCatalogPhoto(photo)
+  if (!photo || !original) return
 
-  const matches = (kind: Exclude<PieceKind, 'shoes'>) => {
-    const name = pieces[kind]?.[0].trim() ?? ''
-    const color = name ? pieces[kind]?.[1] : undefined
-    const source = original[kind]
-    return name === (source?.name ?? '') && colorKey(color) === colorKey(source?.color)
-  }
-
+  const matches = (kind: Exclude<PieceKind, 'shoes'>) => (pieces[kind]?.[0].trim() ?? '') === (original[kind]?.name ?? '')
   const shoeName = pieces.shoes?.[0].trim() ?? ''
-  const shoesMatch = original.shoes.length
-    ? original.shoes.includes(shoeName) && colorKey(pieces.shoes?.[1]) === colorKey(original.shoeColor)
-    : !shoeName
+  const originalShoes = photo.shoeName === undefined ? original.shoes : [photo.shoeName]
+  const shoesMatch = originalShoes.length ? originalShoes.includes(shoeName) : !shoeName
   if (matches('outer') && matches('top') && matches('bottom') && shoesMatch) return photo
 }
 
 export type PersonalOutfit = {
   id: string
   title: string
+  showDefaultTitle?: boolean
   style: OutfitStyle
   pieces: Pieces
   photo: string
@@ -39,16 +31,30 @@ export type PersonalOutfit = {
   recommendationId?: string
 }
 export type OutfitRecord = Omit<PersonalOutfit, 'id' | 'recommendationId'> & { suggested?: boolean; outfitId?: string }
-export type OutfitStore = {
+export type OutfitList = 'today' | 'picker'
+type RecommendationPreferences = { recommendations: boolean; gender: Gender }
+export type OutfitStore = RecommendationPreferences & {
   outfits: PersonalOutfit[]
   records: Partial<Record<string, OutfitRecord>>
   favorites: string[]
   colors: string[]
-  recommendations: boolean
-  gender: Gender
+  pickerPreferences: RecommendationPreferences
 }
 
 const key = 'today-outfit.outfits'
+const defaultPreferences: RecommendationPreferences = { recommendations: true, gender: 'men' }
+const defaultOutfitTitle = '내 코디'
+
+export function outfitDisplayTitle(outfit: Pick<PersonalOutfit, 'title' | 'showDefaultTitle' | 'recommendationId'>) {
+  return outfit.title || (outfit.showDefaultTitle || outfit.recommendationId ? defaultOutfitTitle : '')
+}
+
+function normalizeLegacyOutfitTitle<T extends Pick<PersonalOutfit, 'title' | 'showDefaultTitle' | 'catalogPhoto' | 'recommendationId'>>(outfit: T): T {
+  if (outfit.showDefaultTitle === undefined && outfit.title === defaultOutfitTitle && (outfit.catalogPhoto || outfit.recommendationId)) {
+    return { ...outfit, title: '', showDefaultTitle: true }
+  }
+  return outfit
+}
 
 export function sameOutfitPieces(first: Pieces, second: Pieces) {
   return pieceKinds.every((kind) => first[kind]?.[0] === second[kind]?.[0] && first[kind]?.[1] === second[kind]?.[1])
@@ -68,16 +74,25 @@ export function findRecordedOutfit(record: OutfitRecord, outfits: PersonalOutfit
 }
 
 export function readOutfitStore(): OutfitStore {
-  const empty: OutfitStore = { outfits: [], records: {}, favorites: [], colors: [], recommendations: true, gender: 'men' }
+  const empty: OutfitStore = { outfits: [], records: {}, favorites: [], colors: [], ...defaultPreferences, pickerPreferences: defaultPreferences }
   try {
     const value = JSON.parse(localStorage.getItem(key) ?? 'null') as Partial<OutfitStore> | null
+    const todayPreferences: RecommendationPreferences = {
+      recommendations: value?.recommendations !== false,
+      gender: value?.gender === 'women' ? 'women' : 'men',
+    }
+    const picker = value?.pickerPreferences
+    const records = value?.records && typeof value.records === 'object' && !Array.isArray(value.records) ? value.records : {}
     return {
-      outfits: Array.isArray(value?.outfits) ? value.outfits : [],
-      records: value?.records && typeof value.records === 'object' && !Array.isArray(value.records) ? value.records : {},
+      outfits: Array.isArray(value?.outfits) ? value.outfits.map(normalizeLegacyOutfitTitle) : [],
+      records: Object.fromEntries(Object.entries(records).map(([date, record]) => [date, record && normalizeLegacyOutfitTitle(record)])),
       favorites: Array.isArray(value?.favorites) ? value.favorites : [],
       colors: Array.isArray(value?.colors) ? value.colors : [],
-      recommendations: value?.recommendations !== false,
-      gender: value?.gender === 'women' ? 'women' : empty.gender,
+      ...todayPreferences,
+      pickerPreferences: {
+        recommendations: typeof picker?.recommendations === 'boolean' ? picker.recommendations : todayPreferences.recommendations,
+        gender: picker?.gender === 'women' || picker?.gender === 'men' ? picker.gender : todayPreferences.gender,
+      },
     }
   } catch {
     return empty
@@ -93,12 +108,14 @@ export function writeOutfitStore(store: OutfitStore) {
   }
 }
 
-const roundKey = 'today-outfit.recommendation-round'
-let currentRound: number | undefined
+const roundKeys = { today: 'today-outfit.recommendation-round', picker: 'today-outfit.picker-recommendation-round' }
+const currentRounds: Partial<Record<OutfitList, number>> = {}
 
-export function advanceOutfitRound(step = 1) {
-  if (currentRound === undefined) {
-    let previous = -1
+export function advanceOutfitRound(source: OutfitList, step = 1) {
+  const roundKey = roundKeys[source]
+  let previous = currentRounds[source]
+  if (previous === undefined) {
+    previous = -1
     try {
       const value = localStorage.getItem(roundKey)
       const stored = value === null ? -1 : Number(value)
@@ -106,17 +123,17 @@ export function advanceOutfitRound(step = 1) {
     } catch {
       // The rotation still works for the current visit.
     }
-    currentRound = previous
   }
-  currentRound = (currentRound + step) % 1_000_000
+  const round = (previous + step) % 1_000_000
+  currentRounds[source] = round
   try {
-    localStorage.setItem(roundKey, String(currentRound))
+    localStorage.setItem(roundKey, String(round))
   } catch {
     // Browsers may block storage.
   }
-  return currentRound
+  return round
 }
 
-export function readOutfitRound() {
-  return currentRound ?? advanceOutfitRound()
+export function readOutfitRound(source: OutfitList) {
+  return currentRounds[source] ?? advanceOutfitRound(source)
 }
