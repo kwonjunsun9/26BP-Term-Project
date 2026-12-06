@@ -9,7 +9,7 @@ import OutfitEditor from './OutfitEditor'
 import type { OutfitDraft } from './OutfitEditor'
 import OutfitWeather, { useOutfitWeather } from './OutfitWeather'
 import useOutfitHorizontalDrag from './useOutfitHorizontalDrag'
-import { advanceOutfitRound, readOutfitRound, readOutfitStore, writeOutfitStore } from './outfitStore'
+import { advanceOutfitRound, findRecordedOutfit, readOutfitRound, readOutfitStore, sameOutfitPieces, writeOutfitStore } from './outfitStore'
 import type { OutfitRecord, OutfitStore, PersonalOutfit } from './outfitStore'
 import { getOutfitRecommendation, outfitStyles, pieceKinds, replaceOutfitRecommendation } from './recommendation'
 import type { OutfitStyle, OutfitTab, RecommendedOutfit } from './recommendation'
@@ -264,7 +264,15 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
     if (editor.source === 'record') {
       const previous = store.records[editor.date]
       if (previous) {
-        commit({ ...store, records: { ...store.records, [editor.date]: { ...draft, suggested: previous.suggested } } }, '옷차림 기록을 수정했어요.')
+        const linked = findRecordedOutfit(previous, store.outfits)
+        const outfitId = linked?.id ?? newOutfitId()
+        commit({
+          ...store,
+          outfits: linked
+            ? store.outfits.map((outfit) => outfit.id === outfitId ? { ...outfit, ...draft } : outfit)
+            : [...store.outfits, { ...draft, id: outfitId }],
+          records: { ...store.records, [editor.date]: { ...draft, outfitId } },
+        }, linked ? '옷차림 기록과 저장된 코디를 수정했어요.' : '옷차림 기록을 수정하고 코디를 추가했어요.')
       }
       setEditor(null)
       requestAnimationFrame(() => document.getElementById(calendarId + '-edit')?.focus({ preventScroll: true }))
@@ -281,6 +289,10 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
       favorites,
     }, editor.editing ? '코디를 수정했어요.' : editor.favorite ? '코디를 즐겨찾기에 추가했어요.' : '코디를 추가했어요.')
     setEditor(null)
+    if (editor.editing) {
+      focusOutfit(outfitId, editor.source, false)
+      return
+    }
     const [tab, setTab] = editor.source === 'today' ? [todayTab, setTodayTab] : [pickerTab, setPickerTab]
     if (tab !== 'favorites' || (editor.source === 'picker' && !favorites.includes(outfitId))) setTab(draft.style)
     focusOutfit(outfitId, editor.source)
@@ -290,11 +302,13 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
     return source === 'today' ? id : id + '-picker'
   }
 
-  function focusOutfit(outfitId: string, source: OutfitList) {
+  function focusOutfit(outfitId: string, source: OutfitList, scroll = true) {
     requestAnimationFrame(() => {
-      const card = document.getElementById(listId(source) + '-' + outfitId)
-      card?.focus({ preventScroll: true })
-      card?.scrollIntoView({ block: 'nearest', inline: 'center' })
+      const prefix = listId(source)
+      const card = document.getElementById(prefix + '-' + outfitId)
+      const target = card ?? document.getElementById(prefix + '-cards')
+      target?.focus({ preventScroll: true })
+      if (scroll) card?.scrollIntoView({ block: 'nearest', inline: 'center' })
     })
   }
 
@@ -311,11 +325,7 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
     const { style } = suggestionDraft(tab, suggestion)
     const catalogPhoto = { sheet: suggestion.sheet, slot: suggestion.slot }
     const saved = store.outfits.find((outfit) =>
-      outfit.recommendationId === suggestion.id && outfit.style === style && pieceKinds.every((kind) => {
-        const current = suggestion.pieces[kind]
-        const stored = outfit.pieces[kind]
-        return current?.[0] === stored?.[0] && current?.[1] === stored?.[1]
-      }),
+      outfit.recommendationId === suggestion.id && outfit.style === style && sameOutfitPieces(outfit.pieces, suggestion.pieces),
     )
     if (saved) {
       const favorite = store.favorites.includes(saved.id)
@@ -371,7 +381,7 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
   function recordOutfit({ outfit, suggestion }: OutfitEntry) {
     if (!calendarDate || store.records[calendarDate]) return
     const snapshot: OutfitRecord = outfit
-      ? { title: outfit.title, style: outfit.style, pieces: outfit.pieces, photo: outfit.photo, catalogPhoto: outfit.catalogPhoto }
+      ? { title: outfit.title, style: outfit.style, pieces: outfit.pieces, photo: outfit.photo, catalogPhoto: outfit.catalogPhoto, outfitId: outfit.id }
       : { ...suggestionDraft(pickerTab, suggestion), suggested: true }
     commit({ ...store, records: { ...store.records, [calendarDate]: structuredClone(snapshot) } }, '옷차림을 기록했어요.')
     closeCalendar()

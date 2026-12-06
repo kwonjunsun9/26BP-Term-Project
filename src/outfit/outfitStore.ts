@@ -1,4 +1,5 @@
 import type { OutfitStyle, PieceKind, Pieces } from './recommendation'
+import { pieceKinds } from './recommendation'
 import { photoCatalog } from './outfit-photo-catalog'
 import type { Gender, ReadyPhoto } from './outfit-photo-catalog'
 import { outfitColorValue } from './outfitColors'
@@ -37,7 +38,7 @@ export type PersonalOutfit = {
   catalogPhoto?: CatalogPhoto
   recommendationId?: string
 }
-export type OutfitRecord = Omit<PersonalOutfit, 'id' | 'recommendationId'> & { suggested?: boolean }
+export type OutfitRecord = Omit<PersonalOutfit, 'id' | 'recommendationId'> & { suggested?: boolean; outfitId?: string }
 export type OutfitStore = {
   outfits: PersonalOutfit[]
   records: Partial<Record<string, OutfitRecord>>
@@ -48,6 +49,23 @@ export type OutfitStore = {
 }
 
 const key = 'today-outfit.outfits'
+
+export function sameOutfitPieces(first: Pieces, second: Pieces) {
+  return pieceKinds.every((kind) => first[kind]?.[0] === second[kind]?.[0] && first[kind]?.[1] === second[kind]?.[1])
+}
+
+export function findRecordedOutfit(record: OutfitRecord, outfits: PersonalOutfit[]) {
+  if (record.outfitId) return outfits.find(({ id }) => id === record.outfitId)
+  if (record.suggested) return
+
+  // Older records only saved a snapshot. Link it when exactly one card matches.
+  const matches = outfits.filter((outfit) =>
+    outfit.title === record.title && outfit.style === record.style && outfit.photo === record.photo &&
+    outfit.catalogPhoto?.sheet === record.catalogPhoto?.sheet && outfit.catalogPhoto?.slot === record.catalogPhoto?.slot &&
+    sameOutfitPieces(outfit.pieces, record.pieces),
+  )
+  return matches.length === 1 ? matches[0] : undefined
+}
 
 export function readOutfitStore(): OutfitStore {
   const empty: OutfitStore = { outfits: [], records: {}, favorites: [], colors: [], recommendations: true, gender: 'men' }

@@ -25,7 +25,9 @@ export function outfitRecordDateLabel(value: string) {
 }
 
 export function OutfitRecordHeading({ record }: { record: OutfitRecord }) {
-  return <h3>{record.suggested && <RecommendationIcon />}{record.title || (record.suggested ? 'AI 추천 코디' : '내 코디')}</h3>
+  if (record.title) return <h3>{record.title}</h3>
+  if (record.suggested && record.catalogPhoto) return <h3><RecommendationIcon />AI 추천 코디</h3>
+  return null
 }
 
 export default function OutfitCalendar({ id, records, onOpen }: {

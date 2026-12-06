@@ -228,7 +228,7 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, co
           }}><X size={16} aria-hidden="true" /></button>}
         </div>
         {error && <p className="outfit-error" role="alert">{error}</p>}
-        <button type="submit" className="outfit-primary" disabled={busy}>{editing ? '변경 저장' : '코디 추가'}</button>
+        <button type="submit" className="outfit-primary" disabled={busy}>{editing ? '수정하기' : '코디 추가'}</button>
       </form>
       {colorFor && (
         <OutfitColorPicker
