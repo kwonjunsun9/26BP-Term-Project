@@ -458,7 +458,7 @@
   align-self: start;
   width: 100%;
   aspect-ratio: 1;
-  margin-block-end: calc(var(--outfit-head) + var(--outfit-piece-gap) + 4 * var(--outfit-piece-height));
+  margin-block-end: calc(var(--outfit-head) + var(--outfit-piece-gap) + 4 * var(--outfit-piece-height) + var(--outfit-card-footer-height, 0rem));
   content: '';
 }
 

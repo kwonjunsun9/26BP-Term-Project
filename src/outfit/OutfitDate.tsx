@@ -9,7 +9,7 @@ const dateFormatter = new Intl.DateTimeFormat('ko-KR-u-nu-latn', {
 })
 const millisecondsPerDay = 24 * 60 * 60 * 1000
 
-function readOutfitDate(now = Date.now()) {
+export function readOutfitDate(now = Date.now()) {
   const { year, month, day, weekday } = Object.fromEntries(
     dateFormatter.formatToParts(now).map(({ type, value }) => [type, value]),
   )
@@ -20,7 +20,7 @@ function readOutfitDate(now = Date.now()) {
   }
 }
 
-export default function OutfitDate() {
+export function useOutfitDate() {
   const [date, setDate] = useState(readOutfitDate)
 
   useEffect(() => {
@@ -42,6 +42,11 @@ export default function OutfitDate() {
     }
   }, [])
 
+  return date
+}
+
+export default function OutfitDate() {
+  const date = useOutfitDate()
   return (
     <time className="outfit-date" dateTime={date.dateTime}>
       <span className="outfit-date-calendar" aria-hidden="true" />

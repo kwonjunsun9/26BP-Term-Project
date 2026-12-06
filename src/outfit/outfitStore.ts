@@ -37,8 +37,10 @@ export type PersonalOutfit = {
   catalogPhoto?: CatalogPhoto
   recommendationId?: string
 }
+export type OutfitRecord = Omit<PersonalOutfit, 'id' | 'recommendationId'> & { suggested?: boolean }
 export type OutfitStore = {
   outfits: PersonalOutfit[]
+  records: Partial<Record<string, OutfitRecord>>
   favorites: string[]
   colors: string[]
   recommendations: boolean
@@ -48,11 +50,12 @@ export type OutfitStore = {
 const key = 'today-outfit.outfits'
 
 export function readOutfitStore(): OutfitStore {
-  const empty: OutfitStore = { outfits: [], favorites: [], colors: [], recommendations: true, gender: 'men' }
+  const empty: OutfitStore = { outfits: [], records: {}, favorites: [], colors: [], recommendations: true, gender: 'men' }
   try {
     const value = JSON.parse(localStorage.getItem(key) ?? 'null') as Partial<OutfitStore> | null
     return {
       outfits: Array.isArray(value?.outfits) ? value.outfits : [],
+      records: value?.records && typeof value.records === 'object' && !Array.isArray(value.records) ? value.records : {},
       favorites: Array.isArray(value?.favorites) ? value.favorites : [],
       colors: Array.isArray(value?.colors) ? value.colors : [],
       recommendations: value?.recommendations !== false,

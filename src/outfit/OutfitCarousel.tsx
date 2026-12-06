@@ -3,7 +3,13 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import useOutfitHorizontalDrag from './useOutfitHorizontalDrag'
 
-export default function OutfitCarousel({ id, children }: { id: string; children: ReactNode }) {
+export default function OutfitCarousel({ id, children, className, label = '옷차림 카드 슬라이드', item = '옷차림' }: {
+  id: string
+  children: ReactNode
+  className?: string
+  label?: string
+  item?: string
+}) {
   const scroller = useRef<HTMLDivElement>(null)
   const [edges, setEdges] = useState({ left: false, right: false })
   const drag = useOutfitHorizontalDrag((delta, start) => slide(Math.abs(delta) >= 42 ? Math.sign(delta) : 0, start))
@@ -40,12 +46,12 @@ export default function OutfitCarousel({ id, children }: { id: string; children:
   }
 
   return (
-    <div className="outfit-carousel-shell">
+    <div className={className ? `outfit-carousel-shell ${className}` : 'outfit-carousel-shell'}>
       <div
         ref={scroller}
         id={id}
         className="outfit-carousel"
-        aria-label="옷차림 카드 슬라이드"
+        aria-label={label}
         tabIndex={edges.left || edges.right ? 0 : -1}
         data-outfit-scroll
         onScroll={updateEdges}
@@ -59,8 +65,8 @@ export default function OutfitCarousel({ id, children }: { id: string; children:
         {children}
       </div>
       <div className="forecast-scroll-controls outfit-carousel-controls">
-        <button className="outfit-prev" type="button" aria-label="이전 옷차림" aria-controls={id} data-direction="left" disabled={!edges.left} onClick={() => slide(-1)}><ChevronLeft size={20} aria-hidden="true" /></button>
-        <button className="outfit-next" type="button" aria-label="다음 옷차림" aria-controls={id} data-direction="right" disabled={!edges.right} onClick={() => slide(1)}><ChevronRight size={20} aria-hidden="true" /></button>
+        <button className="outfit-prev" type="button" aria-label={`이전 ${item}`} aria-controls={id} data-direction="left" disabled={!edges.left} onClick={() => slide(-1)}><ChevronLeft size={20} aria-hidden="true" /></button>
+        <button className="outfit-next" type="button" aria-label={`다음 ${item}`} aria-controls={id} data-direction="right" disabled={!edges.right} onClick={() => slide(1)}><ChevronRight size={20} aria-hidden="true" /></button>
       </div>
     </div>
   )

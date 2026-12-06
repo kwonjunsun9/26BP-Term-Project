@@ -1,0 +1,276 @@
+.outfit-calendar { margin-block-start: clamp(2rem, 4vw, 3.5rem); }
+
+.outfit-calendar-heading {
+  margin-block-end: 1.25rem;
+  font-size: clamp(1.85rem, 3.5vw, 2.35rem);
+  font-weight: 800;
+  letter-spacing: -.045em;
+}
+
+.outfit-calendar-panel {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 1.15rem;
+  background: var(--surface);
+}
+
+.outfit-calendar-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem 1.05rem;
+  padding: .85rem 1rem;
+}
+
+.outfit-calendar-toolbar h3 { font-size: 1.22rem; font-weight: 800; white-space: nowrap; }
+.outfit-calendar-switch, .outfit-calendar-nav {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: .15rem;
+}
+
+.outfit-calendar-switch {
+  padding: .18rem;
+  border: 1px solid var(--border);
+  border-radius: .65rem;
+  background: #f5f8fc;
+}
+
+.outfit-calendar-switch button, .outfit-calendar-nav button {
+  border: 0;
+  border-radius: .43rem;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.outfit-calendar-switch button { padding: .28rem .66rem; font-size: .87rem; font-weight: 700; white-space: nowrap; }
+.outfit-calendar-switch button[aria-pressed=true] { background: var(--surface); color: var(--accent); box-shadow: 0 1px 3px #20385320; }
+.outfit-calendar-nav { margin-inline-start: auto; }
+.outfit-calendar-nav button { display: grid; place-items: center; min-width: 2rem; height: 2.15rem; padding: 0 .16rem; }
+.outfit-calendar-nav button:hover { background: var(--accent-soft); color: var(--accent); }
+.outfit-calendar-nav .outfit-calendar-today { min-width: 2.7rem; color: var(--ink); font-size: .9rem; font-weight: 750; white-space: nowrap; }
+.outfit-calendar-range { color: var(--muted); font-size: .87rem; font-weight: 650; white-space: nowrap; }
+
+.outfit-calendar-month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-block-start: 1px solid var(--border);
+}
+
+.outfit-calendar-week {
+  --outfit-head: 1.8rem;
+  --outfit-piece-gap: .47rem;
+  --outfit-piece-height: 3.1rem;
+  --outfit-week-card-padding: 0 .48rem .5rem;
+}
+
+.outfit-calendar-week .outfit-carousel {
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border-block-start: 1px solid var(--border);
+  scroll-padding-inline: 0;
+}
+
+.outfit-calendar-week .outfit-prev { inset-inline-start: .35rem; }
+.outfit-calendar-week .outfit-next { inset-inline-end: .35rem; }
+.outfit-calendar-week .outfit-carousel:focus-visible { outline-offset: -3px; }
+.outfit-calendar-column {
+  display: flex;
+  flex: 0 0 max(10rem, calc(100% / 7));
+  flex-direction: column;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.outfit-calendar-weekday {
+  padding: .48rem .2rem;
+  border-block-end: 1px solid var(--border);
+  background: #f7f9fd;
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.outfit-calendar-day {
+  position: relative;
+  min-width: 0;
+  border-inline-end: 1px solid var(--border);
+}
+
+.outfit-calendar-day[data-weekend] { background: #f9fbfe; }
+.outfit-calendar-day[data-today] { background: #f3f7ff; }
+.outfit-calendar-day[data-outside] .outfit-calendar-date { color: #69788b; }
+.outfit-calendar-month .outfit-calendar-day { min-height: clamp(6.4rem, 9.25vw, 7.6rem); border-block-end: 1px solid var(--border); }
+.outfit-calendar-month .outfit-calendar-day:nth-child(7n) { border-inline-end: 0; }
+.outfit-calendar-column:last-child .outfit-calendar-day { border-inline-end-color: transparent; }
+.outfit-calendar-month .outfit-calendar-day:nth-last-child(-n+7) { border-block-end: 0; }
+.outfit-calendar-column .outfit-calendar-day { flex: 1; min-height: 24rem; padding: 2.35rem .45rem .65rem; }
+.outfit-calendar-column .outfit-calendar-day:has(> .outfit-calendar-add)::before {
+  display: block;
+  aspect-ratio: 1;
+  padding: var(--outfit-week-card-padding);
+  border: 1px solid transparent;
+  margin-block-end: calc(var(--outfit-head) + var(--outfit-piece-gap) + 4 * var(--outfit-piece-height));
+  content: '';
+}
+
+.outfit-calendar-date {
+  position: absolute;
+  inset-block-start: .4rem;
+  inset-inline-end: .42rem;
+  display: grid;
+  place-items: center;
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 50%;
+  font-size: .87rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.outfit-calendar-date[aria-current=date] { background: var(--accent); color: white; }
+.outfit-calendar-add {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.outfit-calendar-add:hover { background: #eaf1ff66; box-shadow: inset 0 0 0 1px #9eb4df; }
+.outfit-calendar-add:focus-visible { outline-offset: -3px; }
+.outfit-calendar-plus {
+  display: grid;
+  place-items: center;
+  width: 2.55rem;
+  height: 2.55rem;
+  border: 1px dashed #91a8cf;
+  border-radius: 50%;
+  background: #f6f9fd;
+  color: var(--accent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .outfit-calendar-plus { opacity: 0; }
+  .outfit-calendar-add:is(:hover,:focus-visible) .outfit-calendar-plus { opacity: 1; }
+}
+
+.outfit-calendar-entry { position: relative; }
+.outfit-calendar-month .outfit-calendar-entry {
+  position: absolute;
+  inset: 2.12rem .35rem .42rem;
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+
+.outfit-calendar-month .outfit-photo {
+  width: min(100cqw, 100cqh);
+  border-radius: .45rem;
+}
+
+.outfit-calendar-month .outfit-photo svg { width: 45%; height: 45%; }
+.outfit-calendar-week .outfit-card { min-width: 0; padding: var(--outfit-week-card-padding); border-radius: .7rem; }
+.outfit-calendar-week .outfit-card-heading { height: var(--outfit-head); min-height: 0; }
+.outfit-calendar-week .outfit-card-heading h3,
+.outfit-record-dialog .outfit-card-heading h3 { display: flex; align-items: center; gap: .32rem; overflow-wrap: anywhere; }
+.outfit-calendar-week .outfit-card-heading h3 { min-width: 0; font-size: .77rem; line-height: 1.15; }
+.outfit-calendar-week .outfit-card-heading svg { width: .85rem; height: .85rem; flex: none; }
+.outfit-calendar-week .outfit-photo { border-radius: .45rem; }
+.outfit-calendar-week .outfit-details > div { grid-template-columns: minmax(0, 1fr); gap: .1rem; font-size: .72rem; line-height: 1.2; }
+.outfit-calendar-week .outfit-details strong { font-size: .74rem; }
+.outfit-calendar-week .outfit-color-chip { padding-inline: .23rem; font-size: .65rem; }
+
+.outfit-picker-dialog {
+  --outfit-card-footer-height: 1.76rem;
+  width: min(64rem, calc(100% - 1.5rem));
+}
+.outfit-record-dialog { width: min(27rem, calc(100% - 1.5rem)); }
+.outfit-dialog-date { margin-block-end: .16rem; color: var(--accent); font-size: .84rem; font-weight: 700; }
+.outfit-picker-dialog .outfit-tabs { margin-block-start: 0; }
+.outfit-picker-dialog .outfit-card { position: relative; display: flex; flex-direction: column; }
+.outfit-picker-dialog .outfit-card, .outfit-picker-dialog .outfit-add-card { min-width: 12.2rem; }
+.outfit-picker-dialog .outfit-card-heading { height: calc(var(--outfit-head) + .875rem); flex: none; }
+.outfit-picker-dialog .outfit-card-heading button { position: relative; }
+
+:is(.outfit-picker-dialog, .outfit-calendar-week) .outfit-details { height: calc(4 * var(--outfit-piece-height)); }
+:is(.outfit-picker-dialog, .outfit-calendar-week) .outfit-details > div {
+  height: var(--outfit-piece-height);
+  padding-block: .08rem;
+}
+
+:is(.outfit-picker-dialog, .outfit-calendar-week) .outfit-details strong,
+.outfit-picker-dialog .outfit-card-heading h2:not(:has(> svg)),
+.outfit-calendar-week .outfit-card-heading h3:not(:has(> svg)) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.outfit-card-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.outfit-card-select:focus-visible { outline-offset: -2px; }
+.outfit-card:has(.outfit-card-select:hover) { border-color: #809ed5; }
+.outfit-card-select-label {
+  height: var(--outfit-card-footer-height);
+  flex: none;
+  margin-block-start: auto;
+  padding-top: .5rem;
+  color: var(--accent);
+  font-size: .84rem;
+  font-weight: 750;
+  text-align: center;
+}
+
+.outfit-record-dialog .outfit-card-heading h3 { font-size: .95rem; }
+.outfit-record-footer { margin-top: .85rem; }
+.outfit-record-delete {
+  display: block;
+  width: 100%;
+  min-height: 2.35rem;
+  padding: .36rem .8rem;
+  border: 1px solid #e6c8ce;
+  border-radius: .5rem;
+  background: var(--surface);
+  color: #9d293d;
+  font-size: .87rem;
+  font-weight: 730;
+  cursor: pointer;
+}
+.outfit-record-delete:hover { background: #fff1f3; border-color: #c77885; }
+
+@media (max-width: 46rem) {
+  .outfit-picker-dialog .outfit-card, .outfit-picker-dialog .outfit-add-card { min-width: 0; }
+}
+
+@media (max-width: 38rem) {
+  .outfit-calendar-heading { margin-block-end: .85rem; }
+  .outfit-calendar-toolbar { padding: .68rem .7rem; gap: .4rem .5rem; }
+  .outfit-calendar-toolbar h3 { font-size: 1.05rem; }
+  .outfit-calendar-switch button { padding: .25rem .43rem; font-size: .76rem; }
+  .outfit-calendar-nav button { min-width: 1.45rem; height: 1.9rem; }
+  .outfit-calendar-nav .outfit-calendar-today { min-width: 2.12rem; }
+  .outfit-calendar-range { order: 1; width: 100%; font-size: .8rem; }
+  .outfit-calendar-month .outfit-calendar-day { min-height: 4.5rem; }
+  .outfit-calendar-date { inset-block-start: .17rem; inset-inline-end: .15rem; width: 1.3rem; height: 1.3rem; font-size: .77rem; }
+  .outfit-calendar-month .outfit-calendar-entry { inset: 1.57rem .2rem .24rem; }
+  .outfit-calendar-plus { width: 1.9rem; height: 1.9rem; }
+  .outfit-calendar-column .outfit-calendar-day { min-height: 23rem; padding-top: 1.75rem; }
+}
