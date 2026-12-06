@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { CalendarDays } from 'lucide-react'
 
 const dateFormatter = new Intl.DateTimeFormat('ko-KR-u-nu-latn', {
   timeZone: 'Asia/Seoul',
@@ -49,7 +50,7 @@ export default function OutfitDate() {
   const date = useOutfitDate()
   return (
     <time className="outfit-date" dateTime={date.dateTime}>
-      <span className="outfit-date-calendar" aria-hidden="true" />
+      <CalendarDays className="outfit-date-calendar" size="1rem" aria-hidden="true" />
       <span>{date.label} <span className="outfit-date-weekday">({date.weekday})</span></span>
     </time>
   )

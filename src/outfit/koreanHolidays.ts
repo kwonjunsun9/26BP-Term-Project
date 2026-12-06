@@ -70,6 +70,8 @@ const expectedHolidays: Partial<Record<string, string>> = {
 
 export function koreanHolidayName(date: string) {
   const published = publishedHolidays[`y${date.slice(0, 4)}`]
-  if (!published) return expectedHolidays[date]
-  return published[date]?.map((name) => name === '1월 1일' ? '신정' : name.replace('기독탄신일', '성탄절')).join(' · ')
+  const name = published
+    ? published[date]?.map((name) => name === '1월 1일' ? '신정' : name.replace('기독탄신일', '성탄절')).join(' · ')
+    : expectedHolidays[date]
+  return name?.replace(/(설날|추석) (전날|다음 날)(?= · |$)/g, '$1')
 }

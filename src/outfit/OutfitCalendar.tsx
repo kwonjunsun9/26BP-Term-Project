@@ -1,6 +1,6 @@
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import OutfitCarousel from './OutfitCarousel'
 import { OutfitPhoto, OutfitPieces, RecommendationIcon } from './OutfitCardContent'
 import { readOutfitDate, useOutfitDate } from './OutfitDate'
@@ -22,6 +22,11 @@ function firstOfMonth(date: Date, offset = 0) {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + offset, 1))
 }
 
+function monthCellCount(month: Date) {
+  const lastDay = dayNumber(shiftDays(firstOfMonth(month, 1), -1))
+  return Math.ceil((month.getUTCDay() + lastDay) / 7) * 7
+}
+
 export function outfitRecordDateLabel(value: string) {
   const date = calendarDate(value)
   return `${date.getUTCFullYear()}년 ${monthNumber(date)}월 ${dayNumber(date)}일 (${weekdays[date.getUTCDay()]})`
@@ -34,6 +39,44 @@ export function OutfitRecordHeading({ record }: { record: OutfitRecord }) {
   return null
 }
 
+function CalendarHoliday({ id, name, day }: { id: string; name: string; day: number }) {
+  const label = useRef<HTMLSpanElement>(null)
+  const text = useRef<HTMLSpanElement>(null)
+
+  useLayoutEffect(() => {
+    const frame = label.current!
+    const description = text.current!
+
+    function fitName() {
+      description.style.removeProperty('font-size')
+      const availableWidth = frame.getBoundingClientRect().width
+      const nameWidth = description.getBoundingClientRect().width
+      const fontSize = parseFloat(getComputedStyle(description).fontSize)
+
+      if (nameWidth > availableWidth) {
+        const fittedSize = Math.max(10, fontSize * (availableWidth - .1) / nameWidth)
+        description.style.fontSize = `${fittedSize}px`
+      }
+      frame.toggleAttribute('data-dot', description.getBoundingClientRect().width > availableWidth)
+    }
+
+    fitName()
+    const observer = new ResizeObserver(fitName)
+    observer.observe(frame)
+    document.fonts.addEventListener('loadingdone', fitName)
+    return () => {
+      observer.disconnect()
+      document.fonts.removeEventListener('loadingdone', fitName)
+    }
+  }, [name])
+
+  return (
+    <span className="outfit-calendar-holiday" id={id} ref={label} data-double-digit={day >= 10 || undefined}>
+      <span ref={text}>{name}</span>
+    </span>
+  )
+}
+
 export default function OutfitCalendar({ id, records, onOpen }: {
   id: string
   records: OutfitStore['records']
@@ -41,29 +84,87 @@ export default function OutfitCalendar({ id, records, onOpen }: {
 }) {
   const columnsId = useId()
   const panel = useRef<HTMLDivElement>(null)
+  const jumpId = useId()
+  const jumpTrigger = useRef<HTMLButtonElement>(null)
+  const jump = useRef<HTMLDivElement>(null)
   const { dateTime: today } = useOutfitDate()
   const [focus, setFocus] = useState(() => calendarDate(today))
   const [view, setView] = useState<'month' | 'week'>('month')
+  const [jumpMonth, setJumpMonth] = useState(() => firstOfMonth(focus))
+  const [jumpOpen, setJumpOpen] = useState(false)
+  const [jumpHighlight, setJumpHighlight] = useState<{ date: string; phase: 'shown' | 'fading' }>()
+  const jumpStart = shiftDays(jumpMonth, -jumpMonth.getUTCDay())
+  const jumpDays = Array.from({ length: monthCellCount(jumpMonth) }, (_, index) => shiftDays(jumpStart, index))
+
+  useEffect(() => {
+    if (!jumpHighlight) return
+    const fading = jumpHighlight.phase === 'fading'
+    const timer = window.setTimeout(() => {
+      setJumpHighlight((current) => {
+        if (current !== jumpHighlight) return current
+        return fading ? undefined : { date: jumpHighlight.date, phase: 'fading' }
+      })
+    }, fading ? 450 : 2000)
+    return () => window.clearTimeout(timer)
+  }, [jumpHighlight])
+
+  useLayoutEffect(() => {
+    if (!jumpOpen) return
+    const popover = jump.current!
+    const trigger = jumpTrigger.current!
+    function placeJump() {
+      const button = trigger.getBoundingClientRect()
+      const edge = 12
+      const panelBounds = panel.current!.getBoundingClientRect()
+      const desiredLeft = panelBounds.width < 400
+        ? panelBounds.left + (panelBounds.width - popover.offsetWidth) / 2
+        : button.left
+      const left = Math.max(edge, Math.min(desiredLeft, document.documentElement.clientWidth - popover.offsetWidth - edge))
+      const top = Math.max(edge, Math.min(button.bottom + 8, window.innerHeight - popover.offsetHeight - edge))
+      popover.style.left = `${left}px`
+      popover.style.top = `${top}px`
+    }
+    placeJump()
+    const resizeObserver = new ResizeObserver(placeJump)
+    resizeObserver.observe(popover)
+    window.addEventListener('resize', placeJump)
+    window.addEventListener('scroll', placeJump, true)
+    return () => {
+      resizeObserver.disconnect()
+      window.removeEventListener('resize', placeJump)
+      window.removeEventListener('scroll', placeJump, true)
+    }
+  }, [jumpOpen])
 
   const month = firstOfMonth(focus)
   const anchor = view === 'week' ? focus : month
   const start = shiftDays(anchor, -anchor.getUTCDay())
   const end = shiftDays(start, 6)
-  const lastDay = dayNumber(shiftDays(firstOfMonth(focus, 1), -1))
-  const count = view === 'week' ? 7 : Math.ceil((month.getUTCDay() + lastDay) / 7) * 7
+  const count = view === 'week' ? 7 : monthCellCount(month)
   const days = Array.from({ length: count }, (_, i) => shiftDays(start, i))
   const unit = view === 'week' ? '주' : '월'
 
-  function showMonth() {
-    if (view === 'month') return
-    setView('month')
+  function showView(nextView: typeof view) {
+    if (view === nextView) return
+    setView(nextView)
     requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'start', inline: 'nearest' }))
   }
 
-  function goToToday() {
-    const date = readOutfitDate().dateTime
+  function goToDate(date: string) {
     setFocus(calendarDate(date))
     requestAnimationFrame(() => document.getElementById(`${id}-day-${date}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
+  }
+
+  function goToToday() {
+    setJumpHighlight(undefined)
+    goToDate(readOutfitDate().dateTime)
+  }
+
+  function selectJumpDay(date: string) {
+    jump.current?.hidePopover()
+    jumpTrigger.current?.focus({ preventScroll: true })
+    setJumpHighlight({ date, phase: 'shown' })
+    goToDate(date)
   }
 
   function renderDay(day: Date) {
@@ -80,9 +181,10 @@ export default function OutfitCalendar({ id, records, onOpen }: {
         data-holiday={Boolean(holiday) || undefined}
         data-outside={view === 'month' && day.getUTCMonth() !== focus.getUTCMonth() || undefined}
         data-today={key === today || undefined}
+        data-jump-highlight={key === jumpHighlight?.date ? jumpHighlight.phase : undefined}
       >
         <time className="outfit-calendar-date" dateTime={key} aria-current={key === today ? 'date' : undefined}>{dayNumber(day)}</time>
-        {holiday && <span className="outfit-calendar-holiday" id={holidayId}>{holiday}</span>}
+        {holiday && holidayId && <CalendarHoliday id={holidayId} name={holiday} day={dayNumber(day)} />}
         {record ? (
           <article className={view === 'week' ? 'outfit-calendar-entry outfit-card' : 'outfit-calendar-entry'}>
             {view === 'week' && <header className="outfit-card-heading"><OutfitRecordHeading record={record} /></header>}
@@ -108,16 +210,50 @@ export default function OutfitCalendar({ id, records, onOpen }: {
       <h2 id={id + '-calendar-heading'} className="outfit-calendar-heading">옷차림 기록하기</h2>
       <div className="outfit-calendar-panel" ref={panel}>
         <div className="outfit-calendar-toolbar">
-          <h3 aria-live="polite">{focus.getUTCFullYear()}년 {monthNumber(focus)}월</h3>
-          <div className="outfit-calendar-switch" role="group" aria-label="달력 보기">
-            <button type="button" aria-pressed={view === 'month'} onClick={showMonth}>월별</button>
-            <button type="button" aria-pressed={view === 'week'} onClick={() => setView('week')}>주별</button>
+          <div className="outfit-calendar-primary">
+            <h3 aria-live="polite">{focus.getUTCFullYear()}년 {monthNumber(focus)}월</h3>
+            <button type="button" className="outfit-calendar-jump" ref={jumpTrigger}
+              aria-label="날짜로 이동" title="날짜로 이동" aria-haspopup="dialog" aria-controls={jumpId}
+              aria-expanded={jumpOpen} popoverTarget={jumpId} onClick={() => setJumpMonth(month)}>
+              <CalendarDays size={18} aria-hidden="true" />
+            </button>
+            <div className="outfit-calendar-switch" role="group" aria-label="달력 보기">
+              <button type="button" aria-pressed={view === 'month'} onClick={() => showView('month')}>월별</button>
+              <button type="button" aria-pressed={view === 'week'} onClick={() => showView('week')}>주별</button>
+            </div>
           </div>
           {view === 'week' && <p className="outfit-calendar-range">{monthNumber(start)}월 {dayNumber(start)}일 – {monthNumber(start) !== monthNumber(end) && `${monthNumber(end)}월 `}{dayNumber(end)}일</p>}
           <div className="outfit-calendar-nav" role="group" aria-label="달력 기간 이동">
             <button type="button" aria-label={`이전 ${unit}`} onClick={() => setFocus(view === 'week' ? shiftDays(focus, -7) : firstOfMonth(focus, -1))}><ChevronLeft size={17} aria-hidden="true" /></button>
             <button type="button" className="outfit-calendar-today" title="오늘 날짜로 이동" onClick={goToToday}>오늘</button>
             <button type="button" aria-label={`다음 ${unit}`} onClick={() => setFocus(view === 'week' ? shiftDays(focus, 7) : firstOfMonth(focus, 1))}><ChevronRight size={17} aria-hidden="true" /></button>
+          </div>
+        </div>
+        <div popover="auto" id={jumpId} ref={jump} className="outfit-date-popover" role="dialog" aria-label="이동할 날짜 선택"
+          onToggle={(event) => setJumpOpen(event.newState === 'open')}>
+          <header className="outfit-date-popover-header">
+            <button type="button" aria-label="선택 달력의 이전 달" onClick={() => setJumpMonth(firstOfMonth(jumpMonth, -1))}><ChevronLeft size={17} aria-hidden="true" /></button>
+            <strong aria-live="polite">
+              <button type="button" className="outfit-date-popover-today" title="오늘이 있는 달로 이동"
+                onClick={() => setJumpMonth(firstOfMonth(calendarDate(today)))}>
+                {jumpMonth.getUTCFullYear()}년 {monthNumber(jumpMonth)}월
+              </button>
+            </strong>
+            <button type="button" aria-label="선택 달력의 다음 달" onClick={() => setJumpMonth(firstOfMonth(jumpMonth, 1))}><ChevronRight size={17} aria-hidden="true" /></button>
+          </header>
+          <div className="outfit-date-popover-grid">
+            {weekdays.map((label) => <span className="outfit-date-popover-weekday" key={label}>{label}</span>)}
+            {jumpDays.map((day) => {
+              const date = dateKey(day)
+              const dayOfWeek = day.getUTCDay()
+              const holiday = koreanHolidayName(date)
+              return <button type="button" key={date} aria-label={outfitRecordDateLabel(date)}
+                title={holiday} aria-pressed={date === dateKey(focus)} aria-current={date === today ? 'date' : undefined}
+                data-outside={day.getUTCMonth() !== jumpMonth.getUTCMonth() || undefined}
+                data-weekend={dayOfWeek === 0 ? 'sunday' : dayOfWeek === 6 ? 'saturday' : undefined}
+                data-holiday={Boolean(holiday) || undefined}
+                onClick={() => selectJumpDay(date)}>{dayNumber(day)}</button>
+            })}
           </div>
         </div>
         {view === 'month' ? (

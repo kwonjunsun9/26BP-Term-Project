@@ -98,6 +98,10 @@
 }
 
 .outfit-calendar-day {
+  --outfit-date-top: .4rem;
+  --outfit-date-end: .42rem;
+  --outfit-date-size: 1.65rem;
+  --outfit-date-font: .87rem;
   position: relative;
   min-width: 0;
   border-inline-end: 1px solid var(--border);
@@ -128,34 +132,57 @@
   content: '';
 }
 
-.outfit-calendar-date {
+.outfit-calendar-date, .outfit-calendar-holiday {
   position: absolute;
-  inset-block-start: .4rem;
-  inset-inline-end: .42rem;
-  display: grid;
-  place-items: center;
-  width: 1.65rem;
-  height: 1.65rem;
-  border-radius: 50%;
-  color: var(--outfit-date-ink, var(--ink));
-  font-size: .87rem;
+  inset-block-start: var(--outfit-date-top);
+  height: var(--outfit-date-size);
+  font-size: var(--outfit-date-font);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
+.outfit-calendar-date {
+  inset-inline-end: var(--outfit-date-end);
+  display: grid;
+  place-items: center;
+  width: var(--outfit-date-size);
+  border-radius: 50%;
+  color: var(--outfit-date-ink, var(--ink));
+}
+
 .outfit-calendar-date[aria-current=date] { background: var(--accent); color: white; }
 .outfit-calendar-holiday {
-  position: absolute;
-  inset-block-start: .65rem;
-  inset-inline: .7rem 2.3rem;
+  --outfit-date-digits: 1;
+  /* Allow for the digits centered in the date box and a small gap. */
+  inset-inline: .2rem calc(var(--outfit-date-end) + var(--outfit-date-size) / 2 + var(--outfit-date-digits) * .5ch + 2.5px);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
   overflow: hidden;
   color: var(--outfit-date-ink);
-  font-size: .76rem;
-  font-weight: 650;
-  line-height: 1.2;
-  text-overflow: ellipsis;
   white-space: nowrap;
   pointer-events: none;
+}
+
+.outfit-calendar-holiday[data-double-digit] { --outfit-date-digits: 2; }
+.outfit-calendar-day[data-today] .outfit-calendar-holiday {
+  inset-inline-end: calc(var(--outfit-date-end) + var(--outfit-date-size) + 2.5px);
+}
+.outfit-calendar-holiday > span {
+  flex: none;
+  font-size: max(10px, .76rem);
+  font-weight: 650;
+  font-variant-numeric: normal;
+  line-height: 1;
+}
+.outfit-calendar-holiday[data-dot] > span { opacity: 0; }
+.outfit-calendar-holiday[data-dot]::after {
+  flex: none;
+  width: .35rem;
+  height: .35rem;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
 }
 
 .outfit-calendar-add {
@@ -298,18 +325,148 @@
   .outfit-calendar-nav .outfit-calendar-today { min-width: 2.12rem; }
   .outfit-calendar-range { order: 1; width: 100%; font-size: .8rem; }
   .outfit-calendar-month .outfit-calendar-day { min-height: 4.5rem; }
-  .outfit-calendar-date { inset-block-start: .17rem; inset-inline-end: .15rem; width: 1.3rem; height: 1.3rem; font-size: .77rem; }
-  .outfit-calendar-month .outfit-calendar-holiday {
-    inset-block-start: .15rem;
-    inset-inline: auto .15rem;
-    width: .33rem;
-    height: .33rem;
-    border-radius: 50%;
-    background: currentColor;
-    font-size: 0;
+  .outfit-calendar-day {
+    --outfit-date-top: .17rem;
+    --outfit-date-end: .15rem;
+    --outfit-date-size: 1.3rem;
+    --outfit-date-font: .77rem;
   }
-  .outfit-calendar-month [data-holiday] .outfit-calendar-date[aria-current=date] { inset-inline-end: .43rem; }
+  .outfit-calendar-month [data-holiday][data-today] { --outfit-date-end: .43rem; }
+  .outfit-calendar-month .outfit-calendar-holiday { inset-inline-start: 1px; }
+  .outfit-calendar-month .outfit-calendar-holiday > span { letter-spacing: -.022em; }
   .outfit-calendar-month .outfit-calendar-entry { inset: 1.57rem .2rem .24rem; }
   .outfit-calendar-plus { width: 1.9rem; height: 1.9rem; }
   .outfit-calendar-column .outfit-calendar-day { min-height: 23rem; padding-top: 1.75rem; }
+}
+
+.outfit-calendar-primary {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: .55rem;
+}
+
+.outfit-calendar-jump {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: .65rem;
+  color: var(--ink);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.outfit-calendar-jump:hover,
+.outfit-calendar-jump[aria-expanded=true] {
+  border-color: #baccef;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.outfit-date-popover {
+  position: fixed;
+  inset: auto;
+  width: min(19.25rem, calc(100% - 3rem));
+  max-height: calc(100dvh - 1.5rem);
+  margin: 0;
+  padding: .7rem .8rem .8rem;
+  border: 1px solid var(--border);
+  border-radius: .95rem;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 14px 40px #182c4b25, 0 2px 7px #263c6510;
+  overflow: auto;
+}
+
+.outfit-date-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-block-end: .45rem;
+  font-size: 1.02rem;
+}
+
+.outfit-date-popover-header button,
+.outfit-date-popover-grid button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.outfit-date-popover-header button {
+  width: 2.15rem;
+  height: 2.15rem;
+  padding: 0;
+  border-radius: .48rem;
+  color: var(--muted);
+}
+
+.outfit-date-popover-header .outfit-date-popover-today {
+  width: auto;
+  padding-inline: .55rem;
+  color: inherit;
+  font: inherit;
+}
+
+.outfit-date-popover-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  justify-items: center;
+  row-gap: .2rem;
+  text-align: center;
+}
+
+.outfit-date-popover-weekday {
+  padding: .42rem 0;
+  font-size: .75rem;
+  font-weight: 700;
+}
+
+.outfit-date-popover-grid button {
+  width: min(100%, 2.2rem);
+  height: 2.2rem;
+  padding: 0;
+  border-radius: 50%;
+  font-size: .87rem;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+}
+
+.outfit-date-popover-grid button[data-weekend=saturday],
+.outfit-date-popover-weekday:nth-child(7) { color: #2457ae; }
+.outfit-date-popover-grid button:is([data-weekend=sunday], [data-holiday]),
+.outfit-date-popover-weekday:first-child { color: #b02f42; }
+.outfit-date-popover-grid button[data-outside] { color: #7c8797; }
+.outfit-date-popover-header button:hover,
+.outfit-date-popover-grid button:hover { background: var(--accent-soft); }
+.outfit-date-popover-grid button[aria-current=date] { box-shadow: inset 0 0 0 1px var(--accent); }
+.outfit-date-popover-grid button[aria-pressed=true] { background: var(--accent); color: white; }
+
+.outfit-calendar-day[data-jump-highlight=shown]:not([data-today]) {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px #93aee5;
+}
+.outfit-calendar-day[data-jump-highlight=shown]:not([data-today]) .outfit-calendar-date {
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--outfit-date-ink, var(--accent));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .outfit-calendar-day[data-jump-highlight=fading]:not([data-today]) {
+    transition: background-color .45s ease-out, box-shadow .45s ease-out;
+  }
+  .outfit-calendar-day[data-jump-highlight=fading]:not([data-today]) .outfit-calendar-date {
+    transition: color .45s ease-out, box-shadow .45s ease-out;
+  }
+}
+
+@media (max-width: 38rem) {
+  .outfit-calendar-primary { gap: .4rem; }
+  .outfit-calendar-jump { width: 2.05rem; height: 2.05rem; }
 }

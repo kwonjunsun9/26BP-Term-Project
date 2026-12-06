@@ -130,7 +130,7 @@ export default function OutfitColorPicker({ label, selected, colors, choose, add
             <input type="range" min={0} max={100} value={Math.round(values.v * 100)} style={{ background: `linear-gradient(90deg, #000, ${toHex({ ...values, v: 1 })})` }} onChange={(event) => apply({ ...values, v: Number(event.target.value) / 100 })} />
             <output>{Math.round(values.v * 100)}%</output>
           </label>
-          <button className="outfit-primary" type="button" disabled={!normalizeHex(hex)} onClick={saveCustomColor}>이 색상 추가</button>
+          <button className="outfit-primary" type="button" disabled={!normalizeHex(hex)} onClick={saveCustomColor}>색상 추가하기</button>
         </div>
       ) : (
         <>
