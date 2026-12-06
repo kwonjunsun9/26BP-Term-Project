@@ -2894,6 +2894,7 @@ export type ReadyPhoto = PhotoEntry & { sheet: string; slot: number }
 type PickResult = {
   photos: ReadyPhoto[]
   canRefresh: boolean
+  canRotate: boolean
 }
 
 const groupOf = (photo: PhotoEntry) => photo.variantOf ?? photo.id
@@ -2909,7 +2910,7 @@ export function pickPhotos(
     round?: number
   } = {},
 ): PickResult {
-  if (!Number.isFinite(feelsLike)) return { photos: [], canRefresh: false }
+  if (!Number.isFinite(feelsLike)) return { photos: [], canRefresh: false, canRotate: false }
 
   const usable = photoCatalog.filter((photo): photo is ReadyPhoto =>
     photo.sheet !== null && photo.slot !== null && (photo.gender === gender || photo.gender === 'unisex'),
@@ -2925,18 +2926,30 @@ export function pickPhotos(
 
   if (pool.length) {
     const available = pool.filter(canUse)
-    if (!available.length) return { photos: [], canRefresh: false }
-    const offset = round % available.length
+    // A card refresh can use any compatible spare photo.
+    const tiers = exclude.length ? [available] : [
+      available.filter((photo) => photo.gender === gender),
+      available.filter((photo) => photo.gender === 'unisex'),
+    ]
     const groups = new Set<string>()
     const photos: ReadyPhoto[] = []
-    for (let i = 0; i < available.length && photos.length < count; i++) {
-      const photo = available[(offset + i) % available.length]
-      const group = groupOf(photo)
-      if (groups.has(group)) continue
-      groups.add(group)
-      photos.push(photo)
+    let canRotate = false
+    for (const tier of tiers) {
+      if (photos.length >= count) break
+      const candidates = tier.filter((photo) => !groups.has(groupOf(photo)))
+      if (!candidates.length) continue
+      const offset = round % candidates.length
+      const before = photos.length
+      for (let i = 0; i < candidates.length && photos.length < count; i++) {
+        const photo = candidates[(offset + i) % candidates.length]
+        const group = groupOf(photo)
+        if (groups.has(group)) continue
+        groups.add(group)
+        photos.push(photo)
+      }
+      canRotate ||= candidates.length > photos.length - before
     }
-    return { photos, canRefresh: available.length > photos.length }
+    return { photos, canRefresh: available.length > photos.length, canRotate }
   }
 
   const nearest = usable
@@ -2946,6 +2959,6 @@ export function pickPhotos(
       gap: Math.max((photo.tempMin ?? -Infinity) - feelsLike, feelsLike - (photo.tempMax ?? Infinity), 0),
     }))
     .filter(({ gap }) => gap <= 5)
-    .sort((a, b) => a.gap - b.gap)[0]
-  return { photos: nearest ? [nearest.photo] : [], canRefresh: false }
+    .sort((a, b) => a.gap - b.gap || Number(b.photo.gender === gender) - Number(a.photo.gender === gender))[0]
+  return { photos: nearest ? [nearest.photo] : [], canRefresh: false, canRotate: false }
 }

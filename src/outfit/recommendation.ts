@@ -144,7 +144,7 @@ type RecommendationWeather = {
 
 type RecommendationSettings = { sensitivity: ColdSensitivity; style: OutfitStyle | null; gender: Gender; round: number }
 export type OutingTip = { kind: 'rain' | 'wind' | 'dust'; text: string }
-type Recommendation = { outfits: RecommendedOutfit[]; reason: string; tips: OutingTip[]; canRefresh: boolean }
+type Recommendation = { outfits: RecommendedOutfit[]; reason: string; tips: OutingTip[]; canRefresh: boolean; canRotate: boolean }
 type Recommender = (weather: RecommendationWeather, settings: RecommendationSettings) => Recommendation
 
 const catalogStyles: Record<OutfitStyle, StyleKey> = {
@@ -161,17 +161,18 @@ function buildOutfit(photo: ReadyPhoto, style: OutfitStyle, round: number): Reco
 
 function baseOutfits({ feelsLike }: RecommendationWeather, { sensitivity, style, gender, round }: RecommendationSettings): Recommendation {
   if (feelsLike == null || !Number.isFinite(feelsLike) || style === null) {
-    return { outfits: [], reason: '', tips: [], canRefresh: false }
+    return { outfits: [], reason: '', tips: [], canRefresh: false, canRotate: false }
   }
 
   const adjusted = temperatureStrategies[sensitivity](feelsLike)
-  const { photos, canRefresh } = pickPhotos(adjusted, catalogStyles[style], gender, { count: 2, round })
+  const { photos, canRefresh, canRotate } = pickPhotos(adjusted, catalogStyles[style], gender, { count: 2, round })
   const guide = guides.find(({ below }) => adjusted < below)
   return {
     outfits: photos.map((photo, index) => buildOutfit(photo, style, round + index)),
     reason: photos.length ? guide?.reasons[style] ?? '' : '',
     tips: [],
     canRefresh,
+    canRotate,
   }
 }
 

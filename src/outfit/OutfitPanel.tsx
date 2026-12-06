@@ -221,8 +221,8 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
     if (enabled) {
       const { settings, recommendation, currentOutfits } = getListRecommendations(source, tab)
       const previousIds = new Set(currentOutfits.map(({ id }) => id))
-      let nextRound = advanceOutfitRound(source, recommendation.canRefresh ? currentOutfits.length : 1)
-      while (recommendation.canRefresh && getOutfitRecommendation(recommendationWeather, {
+      let nextRound = advanceOutfitRound(source, recommendation.canRotate ? currentOutfits.length : 1)
+      while (recommendation.canRotate && getOutfitRecommendation(recommendationWeather, {
         ...settings, round: nextRound,
       }).outfits.every(({ id }) => previousIds.has(id))) {
         nextRound = advanceOutfitRound(source)

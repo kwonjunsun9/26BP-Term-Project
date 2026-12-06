@@ -90,10 +90,13 @@ test('registers the 227 base photos and 727 color variants with fixed garments a
     assert.notEqual(photo.outer?.color, photo.top.color, photo.id)
     const feelsLike = ((photo.tempMin ?? 0) + (photo.tempMax ?? 31)) / 2
     for (const gender of photo.gender === 'unisex' ? ['men', 'women'] : [photo.gender]) {
-      let matching
+      const style = styleForPhoto[photo.primary]
+      const initial = getOutfitRecommendation({ feelsLike }, { style, gender }).outfits
+      const replaced = initial.find(({ id }) => groupOf(byId.get(id)) === groupOf(photo)) ?? initial[0]
+      let matching = initial.find(({ id }) => id === photo.id)
       for (let round = 0; round < photographed.length && !matching; round += 1) {
-        matching = getOutfitRecommendation({ feelsLike }, { style: styleForPhoto[photo.primary], gender, round }).outfits
-          .find(({ id }) => id === photo.id)
+        const next = replaceOutfitRecommendation(feelsLike, style, gender, initial, round, replaced?.id)
+        if (next?.id === photo.id) matching = next
       }
       assert.ok(matching, `${photo.id} is reachable for ${gender}`)
       for (const kind of ['outer', 'top', 'bottom']) {
@@ -124,6 +127,12 @@ test('ranks primary photos before secondary photos and falls back within five de
         if (pool.length) {
           assert.equal(photos.length, Math.min(3, new Set(pool.map(groupOf)).size))
           assert.ok(photos.every((photo) => pool.includes(photo)))
+          const preferred = new Set(pool.filter((photo) => photo.gender === gender).map(groupOf))
+          const preferredCount = Math.min(photos.length, preferred.size)
+          assert.deepEqual(photos.map((photo) => photo.gender), [
+            ...Array(preferredCount).fill(gender),
+            ...Array(photos.length - preferredCount).fill('unisex'),
+          ])
           assert.equal(canRefresh, pool.length > photos.length)
         } else {
           const gaps = eligible.filter((photo) => photo.primary === style).map((photo) =>
@@ -141,6 +150,21 @@ test('ranks primary photos before secondary photos and falls back within five de
       }
     }
   }
+})
+
+test('prefers women’s outfits when selected and keeps unisex photos available for refresh', () => {
+  const genders = (temp, style, gender) => getOutfitRecommendation({ feelsLike: temp }, { style, gender })
+    .outfits.map(({ id }) => byId.get(id).gender)
+  assert.deepEqual(genders(17, 'daily', 'women'), ['women', 'women'])
+  assert.deepEqual(genders(17, 'daily', 'men'), ['unisex', 'unisex'])
+  assert.deepEqual(genders(12, 'daily', 'women'), ['women', 'unisex'])
+  assert.deepEqual(genders(17, 'relaxed', 'women'), ['unisex', 'unisex'])
+
+  const { outfits, canRefresh, canRotate } = getOutfitRecommendation({ feelsLike: 17 }, { style: 'formal', gender: 'men' })
+  assert.equal(canRefresh, true)
+  assert.equal(canRotate, false)
+  const replacement = replaceOutfitRecommendation(17, 'formal', 'men', outfits, 0, outfits[0].id)
+  assert.equal(byId.get(replacement?.id)?.gender, 'unisex')
 })
 
 test('refreshes only from spare photos and keeps the selected photo names fixed', () => {
