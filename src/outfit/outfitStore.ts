@@ -33,15 +33,17 @@ export type PersonalOutfit = {
 export type OutfitRecord = Omit<PersonalOutfit, 'id' | 'recommendationId'> & { suggested?: boolean; outfitId?: string }
 export type OutfitList = 'today' | 'picker'
 type RecommendationPreferences = { recommendations: boolean; gender: Gender }
-export type OutfitStore = RecommendationPreferences & {
+export type OutfitData = {
   outfits: PersonalOutfit[]
   records: Partial<Record<string, OutfitRecord>>
   favorites: string[]
+}
+export type OutfitStore = OutfitData & RecommendationPreferences & {
   colors: string[]
   pickerPreferences: RecommendationPreferences
 }
 
-const key = 'today-outfit.outfits'
+export const outfitStorageKey = 'today-outfit.outfits'
 const defaultPreferences: RecommendationPreferences = { recommendations: true, gender: 'men' }
 const defaultOutfitTitle = '내 코디'
 
@@ -76,7 +78,7 @@ export function findRecordedOutfit(record: OutfitRecord, outfits: PersonalOutfit
 export function readOutfitStore(): OutfitStore {
   const empty: OutfitStore = { outfits: [], records: {}, favorites: [], colors: [], ...defaultPreferences, pickerPreferences: defaultPreferences }
   try {
-    const value = JSON.parse(localStorage.getItem(key) ?? 'null') as Partial<OutfitStore> | null
+    const value = JSON.parse(localStorage.getItem(outfitStorageKey) ?? 'null') as Partial<OutfitStore> | null
     const todayPreferences: RecommendationPreferences = {
       recommendations: value?.recommendations !== false,
       gender: value?.gender === 'women' ? 'women' : 'men',
@@ -101,7 +103,7 @@ export function readOutfitStore(): OutfitStore {
 
 export function writeOutfitStore(store: OutfitStore) {
   try {
-    localStorage.setItem(key, JSON.stringify(store))
+    localStorage.setItem(outfitStorageKey, JSON.stringify(store))
     return true
   } catch {
     return false

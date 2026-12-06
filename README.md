@@ -25,16 +25,46 @@
 
 ### 내 옷차림 기록
 
-- 날씨, 옷차림 추천, 뉴스는 첫 화면부터 자유롭게 이용할 수 있습니다. `오늘 입은 옷 저장` 또는 `내 기록`을 선택할 때만 로그인을 요청합니다.
-- `오늘 입은 옷 저장`에서 로그인했다면 작성 내용을 유지한 채 저장 화면으로 돌아갑니다. `내 기록`에서 로그인했다면 본인의 기록 목록을 엽니다.
-- 실제로 입은 옷과 체감 후기(`추웠어요`, `적당했어요`, `더웠어요`)를 등록·조회·수정·삭제할 수 있습니다. 마지막 삭제는 되돌릴 수 있습니다.
-- Firebase Security Rules를 적용해 로그인한 사용자 본인만 자신의 기록을 읽고 쓸 수 있도록 합니다.
+- 비로그인 상태에서도 코디를 추가하고 달력에 기록할 수 있습니다. 게스트 데이터는 브라우저의 로컬 저장소에 남으며, 해당 사이트의 저장소를 지우면 삭제됩니다.
+- 로그인하면 추가한 코디와 즐겨찾기, 달력 기록을 계정으로 읽고 씁니다. 로그아웃하면 브라우저의 게스트 기록을 다시 볼 수 있습니다. 추천 설정과 사용자 색상 팔레트는 기기에 저장됩니다.
+- 로그인 후 **이 브라우저 기록 가져오기**로 게스트 코디와 기록을 계정에 복사할 수 있습니다. 같은 날짜 또는 코디 ID가 이미 있으면 계정의 항목을 유지합니다. 가져오기가 중단돼도 다시 실행하면 남은 항목만 복사합니다.
+- 달력에서 삭제한 마지막 기록은 **실행 취소**로 복원할 수 있습니다. 그 날짜에 새 기록이 있다면 새 기록을 유지합니다.
 
 ### Firebase Google 로그인
 
 1. Firebase 콘솔의 **프로젝트 설정 → 내 앱**에서 웹 앱을 등록합니다. `.env.example`의 `VITE_FIREBASE_*` 네 항목에 `apiKey`, `authDomain`, `projectId`, `appId`를 각각 넣어 `.env.local`에 추가합니다.
 2. **Authentication → Sign-in method → Google**에서 Google 제공자를 활성화하고 프로젝트 지원 이메일을 선택합니다. **Authentication → Settings → Authorized domains**에 `localhost`와 배포 시 사용할 JCloud 호스트를 추가합니다.
 3. `npm ci`와 `npm run dev`를 실행한 뒤 상단 사람 아이콘에서 **Google 로그인**을 선택합니다. JCloud에서는 같은 `VITE_FIREBASE_*` 변수를 `npm run build` 실행 환경에 설정합니다.
+
+### Cloud Firestore
+
+Firebase 프로젝트에 Cloud Firestore 기본 데이터베이스를 만든 뒤 아래 명령으로 저장소의 규칙을 적용합니다. 실제 프로젝트의 ID를 사용하세요.
+
+```sh
+npx firebase-tools deploy --only firestore:rules --project YOUR_PROJECT_ID
+```
+
+| 경로 | 데이터 | 접근 권한 |
+| --- | --- | --- |
+| `users/{uid}/outfits/{outfitId}` | 이름, 스타일, 의상과 색상, 사진, 즐겨찾기 | 로그인 UID가 경로의 `uid`와 일치하는 사용자 |
+| `users/{uid}/records/{YYYY-MM-DD}` | 날짜별 코디 스냅샷과 연결된 코디 ID | 로그인 UID가 경로의 `uid`와 일치하는 사용자 |
+
+비로그인 요청과 다른 계정의 요청은 `firestore.rules`에서 거절됩니다. 연결된 코디와 날짜 기록을 함께 수정할 때는 하나의 트랜잭션으로 처리합니다. 다른 화면에서 같은 문서가 먼저 변경됐다면 최신 내용을 확인한 뒤 다시 저장해야 합니다.
+
+로그인은 되지만 계정 기록이 열리지 않으면 `.env.local`의 `VITE_FIREBASE_PROJECT_ID`에 해당하는 Firebase 프로젝트에서 **Firestore Database**가 생성됐는지, 위 명령으로 같은 프로젝트에 규칙을 적용했는지 확인합니다. 연결이 지연되면 추천은 계속 볼 수 있고, 계정 기록과 저장 버튼은 서버에서 읽기가 확인된 뒤 열립니다.
+
+### 테스트
+
+```sh
+npm ci
+npm test
+npm run build
+npx --yes firebase-tools@15.38.1 emulators:exec --project demo-won --only auth,firestore "npm run test:emulator"
+```
+
+에뮬레이터 테스트 환경에는 Java 25를 사용합니다. 소유자와 제3자, 비로그인 상태에서 코디 및 기록 접근을 확인하고, 같은 계정의 다른 세션에서 변경 구독과 기록 복원을 검사합니다. GitHub Actions는 푸시와 PR에서 같은 빌드와 테스트를 실행합니다.
+
+브라우저를 로컬 에뮬레이터에 연결할 때는 `.env.local`의 Firebase 프로젝트 ID를 `demo-won`으로 설정하고 나머지 Firebase 항목에도 테스트용 값을 넣은 뒤 `VITE_FIREBASE_USE_EMULATORS=true`를 추가합니다. 개발 서버는 Auth 9099번, Firestore 8189번을 사용합니다.
 
 ## 기술 스택과 배포
 
@@ -48,20 +78,20 @@
 
 과제는 모바일 웹앱을 JCloud에 배포하는 범위로 진행합니다. Android·iOS용 Capacitor 빌드는 과제 이후로 계획합니다.
 
-## 디자인 패턴 적용 계획
+## 디자인 패턴 점검
 
-| 패턴 | 적용할 기능 |
+| 패턴 | 코드 근거와 현재 상태 |
 | --- | --- |
-| Adapter | 날씨 API 응답을 화면과 추천 로직이 사용하는 형식으로 변환합니다. |
-| Proxy | 같은 지역에서 날씨를 다시 볼 때 유효 시간 안에는 최근 조회 결과를 사용합니다. |
-| State | 날씨를 불러오는 중, 성공, 실패 상태에 따라 표시 내용과 재시도 동작을 관리합니다. |
-| Strategy | 추위를 타는 정도에 따라 기본 옷차림의 추천 기준을 바꿉니다. |
-| Decorator | 기본 추천에 비와 바람에 따른 외출 팁을 각각 덧붙입니다. |
-| Facade | 지역별 날씨 조회와 사용자 설정을 반영한 추천 생성을 하나의 사용 흐름으로 묶습니다. |
-| Observer | 개인 기록이 바뀌면 홈의 오늘 기록과 내 기록 목록을 함께 갱신합니다. |
-| Command | 기록 삭제와 마지막 삭제의 실행 취소를 처리합니다. |
+| Adapter | `server/kmaWeatherAdapter.mjs`의 `toCurrentWeather`가 기상청 관측·예보를 앱의 현재 날씨 형식으로 변환합니다. |
+| Proxy | `server/weatherProxy.mjs`의 `createRequestCache`가 날씨 원본 요청 앞에서 유효 시간 내 응답과 진행 중인 요청을 재사용합니다. |
+| State | `src/outfit/OutfitWeather.tsx`에 로딩·성공·실패 상태 전환이 있습니다. GoF State의 근거로 제출하려면 상태별 동작과 위임 관계를 보강해야 합니다. |
+| Strategy | `src/outfit/recommendation.ts`의 `temperatureStrategies`가 체감온도 보정 알고리즘을 교체하며, 추천 테스트가 선택에 따른 결과를 검증합니다. 현재 옷차림 화면은 기본 전략을 사용합니다. |
+| Decorator | `src/outfit/recommendation.ts`에서 `withRainTip`, `withWindTip`, `withDustTip`을 기본 추천에 감싸 외출 팁을 추가합니다. |
+| Facade | `src/outfit/recommendation.ts`의 `getOutfitRecommendation`이 전략 선택, 사진 선택, 팁 적용을 화면에 하나의 호출로 제공합니다. 지역별 날씨 조회는 별도 흐름입니다. |
+| Observer | `src/outfit/outfitFirestore.ts`의 `observeAccountOutfits`가 두 컬렉션의 스냅샷을 구독해 코디 목록과 기록 화면이 공유하는 상태를 갱신합니다. 게스트 화면은 브라우저의 `storage` 이벤트로 다른 탭의 변경을 받습니다. |
+| Command | `src/outfit/outfitRecordCommand.ts`의 `deleteRecordCommand`가 삭제 전 기록과 실행·복원 동작을 함께 보관합니다. `OutfitPanel`이 마지막 명령을 실행 취소 버튼에 연결합니다. |
 
-구현하면서 패턴별로 해결하려는 문제, 선택 이유, 코드 위치, 구조도, 적용 전후 차이, 테스트 결과를 기록합니다.
+과제 보고서에는 패턴별 해결 문제, 선택 이유, 참여 코드와 구조도, 적용 전후 차이, 검증 결과를 기록합니다. 위 표에서 보강이 필요한 항목을 확인한 뒤 8종의 근거를 확정합니다.
 
 ## 개발 순서
 

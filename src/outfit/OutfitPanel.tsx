@@ -9,7 +9,10 @@ import OutfitEditor from './OutfitEditor'
 import type { OutfitDraft } from './OutfitEditor'
 import OutfitWeather, { useOutfitWeather } from './OutfitWeather'
 import useOutfitHorizontalDrag from './useOutfitHorizontalDrag'
-import { advanceOutfitRound, findRecordedOutfit, matchingCatalogPhoto, outfitDisplayTitle, readOutfitRound, readOutfitStore, sameOutfitPieces, writeOutfitStore } from './outfitStore'
+import useOutfitStorage from './useOutfitStorage'
+import { OutfitConflict, sameOutfitSnapshot } from './outfitFirestore'
+import { deleteRecordCommand } from './outfitRecordCommand'
+import { advanceOutfitRound, findRecordedOutfit, matchingCatalogPhoto, outfitDisplayTitle, readOutfitRound, sameOutfitPieces } from './outfitStore'
 import type { OutfitList, OutfitRecord, OutfitStore, PersonalOutfit } from './outfitStore'
 import { getOutfitRecommendation, outfitStyles, pieceKinds, replaceOutfitRecommendation } from './recommendation'
 import type { OutfitStyle, OutfitTab, RecommendedOutfit } from './recommendation'
@@ -136,9 +139,10 @@ function OutfitTabs({ id, tab, onChange }: { id: string; tab: OutfitTab; onChang
   )
 }
 
-function CalendarDialog({ date, detail, onClose, children }: {
+function CalendarDialog({ date, detail, pending, onClose, children }: {
   date: string
   detail: boolean
+  pending: boolean
   onClose: () => void
   children: ReactNode
 }) {
@@ -150,13 +154,14 @@ function CalendarDialog({ date, detail, onClose, children }: {
   return (
     <dialog ref={dialog} className={`outfit-dialog ${detail ? 'outfit-record-dialog' : 'outfit-picker-dialog'}`}
       aria-labelledby={heading} aria-describedby={heading + '-date'}
+      onCancel={(event) => { if (pending) event.preventDefault() }}
       onClose={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <div className="outfit-dialog-heading">
         <div>
           <p className="outfit-dialog-date" id={heading + '-date'}>{outfitRecordDateLabel(date)}</p>
           <h2 id={heading}>{detail ? '옷차림 기록' : '기록할 코디 선택'}</h2>
         </div>
-        <button type="button" className="outfit-dialog-close outfit-editor-close" aria-label="닫기" onClick={() => dialog.current?.close()}>
+        <button type="button" className="outfit-dialog-close outfit-editor-close" aria-label="닫기" disabled={pending} onClick={() => dialog.current?.close()}>
           <X size={19} aria-hidden="true" />
         </button>
       </div>
@@ -165,13 +170,14 @@ function CalendarDialog({ date, detail, onClose, children }: {
   )
 }
 
-export default function OutfitPanel({ district, position, fallbackAttempt }: {
+export default function OutfitPanel({ uid, district, position, fallbackAttempt }: {
+  uid?: string
   district: string
   position: WeatherPosition | null
   fallbackAttempt: number
 }) {
   const id = useId()
-  const [store, setStore] = useState(readOutfitStore)
+  const { store, save, ready, readError, retry, importCount, importGuestData } = useOutfitStorage(uid)
   const [todayTab, setTodayTab] = useState<OutfitTab>('daily')
   const [pickerTab, setPickerTab] = useState<OutfitTab>('daily')
   const [rounds, setRounds] = useState(() => ({ today: readOutfitRound('today'), picker: readOutfitRound('picker') }))
@@ -181,6 +187,10 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
   const calendarId = id + '-calendar'
   const record = calendarDate ? store.records[calendarDate] : undefined
   const [status, setStatus] = useState({ text: '', visible: false })
+  const [undoDelete, setUndoDelete] = useState<ReturnType<typeof deleteRecordCommand>>()
+  const [importResult, setImportResult] = useState('')
+  const [pending, setPending] = useState(false)
+  const saving = useRef(false)
   const weather = useOutfitWeather(position, fallbackAttempt)
   const feelsLike = weather.current?.feelsLike
   const recommendationWeather = {
@@ -206,10 +216,42 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
     return { settings, recommendation, key, activeReplacements, currentOutfits: activeReplacements?.outfits ?? recommendation.outfits }
   }
 
+  async function runSave(action: () => Promise<typeof status>, failure = '저장하지 못했어요. 연결을 확인하고 다시 시도해 주세요.') {
+    if (saving.current) return false
+    saving.current = true
+    setPending(true)
+    setStatus({ text: '', visible: false })
+    try {
+      setStatus(await action())
+      return true
+    } catch (error) {
+      setStatus({
+        text: error instanceof OutfitConflict ? '다른 화면에서 내용이 바뀌었어요. 최신 내용을 확인하고 다시 시도해 주세요.' : failure,
+        visible: true,
+      })
+      return false
+    } finally {
+      saving.current = false
+      setPending(false)
+    }
+  }
+
   function commit(next: OutfitStore, message = '') {
-    setStore(next)
-    const saved = writeOutfitStore(next)
-    setStatus({ text: saved ? message : `${message} 브라우저 저장 공간에 기록하지 못해 현재 화면에만 반영됐어요.`.trim(), visible: !saved })
+    return runSave(async () => {
+      const saved = await save(next)
+      return {
+        text: saved ? message : '브라우저 저장 공간에 기록하지 못해 현재 화면에만 반영됐어요.',
+        visible: !saved,
+      }
+    })
+  }
+
+  function importSavedOutfits() {
+    void runSave(async () => {
+      const count = await importGuestData()
+      setImportResult(count ? `코디와 기록 ${count}개를 계정에 가져왔어요.` : '계정에 가져올 새 기록이 없어요.')
+      return { text: '', visible: false }
+    }, '기록 가져오기가 중단됐어요. 다시 시도하면 남은 항목을 가져옵니다.')
   }
 
   function updatePreferences(source: OutfitList, changes: Partial<OutfitStore['pickerPreferences']>) {
@@ -262,6 +304,7 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
   }
 
   function startAdding(source: OutfitList, tab: OutfitTab, suggestion?: RecommendedOutfit) {
+    if (!ready || saving.current) return
     setEditor({
       source,
       initial: suggestionDraft(tab, suggestion),
@@ -269,21 +312,27 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
     })
   }
 
-  function saveOutfit(draft: OutfitDraft) {
+  async function saveOutfit(draft: OutfitDraft) {
     if (!editor) return
+    const previousOutfit = editor.source === 'record' ? store.records[editor.date]
+      : editor.editing ? store.outfits.find(({ id }) => id === editor.editing) : undefined
+    if ((editor.source === 'record' || editor.editing) && !sameOutfitSnapshot(previousOutfit, editor.initial)) {
+      setStatus({ text: '다른 화면에서 코디가 바뀌었어요. 수정 창을 다시 열어 주세요.', visible: true })
+      return
+    }
     if (editor.source === 'record') {
       const previous = store.records[editor.date]
       if (previous) {
         const linked = findRecordedOutfit(previous, store.outfits)
         const outfitId = linked?.id ?? newOutfitId()
         const showDefaultTitle = Boolean(previous.showDefaultTitle)
-        commit({
+        if (!await commit({
           ...store,
           outfits: linked
             ? store.outfits.map((outfit) => outfit.id === outfitId ? { ...outfit, ...draft, showDefaultTitle: outfit.showDefaultTitle || showDefaultTitle } : outfit)
             : [...store.outfits, { ...draft, id: outfitId, showDefaultTitle }],
           records: { ...store.records, [editor.date]: { ...draft, outfitId, showDefaultTitle } },
-        }, linked ? '옷차림 기록과 저장된 코디를 수정했어요.' : '옷차림 기록을 수정하고 코디를 추가했어요.')
+        }, linked ? '옷차림 기록과 저장된 코디를 수정했어요.' : '옷차림 기록을 수정하고 코디를 추가했어요.')) return
       }
       setEditor(null)
       requestAnimationFrame(() => document.getElementById(calendarId + '-edit')?.focus({ preventScroll: true }))
@@ -293,13 +342,13 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
     const showDefaultTitle = editor.initial.showDefaultTitle ?? (!editor.editing && Boolean(editor.initial.catalogPhoto))
     const outfit = { ...draft, id: outfitId, showDefaultTitle }
     const favorites = !editor.editing && editor.favorite ? [...store.favorites, outfitId] : store.favorites
-    commit({
+    if (!await commit({
       ...store,
       outfits: editor.editing
         ? store.outfits.map((current) => current.id === outfitId ? { ...current, ...outfit } : current)
         : [...store.outfits, outfit],
       favorites,
-    }, editor.editing ? '코디를 수정했어요.' : editor.favorite ? '코디를 즐겨찾기에 추가했어요.' : '코디를 추가했어요.')
+    }, editor.editing ? '코디를 수정했어요.' : editor.favorite ? '코디를 즐겨찾기에 추가했어요.' : '코디를 추가했어요.')) return
     setEditor(null)
     if (editor.editing) {
       focusOutfit(outfitId, editor.source, false)
@@ -324,27 +373,27 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
     })
   }
 
-  function deleteOutfit(outfitId: string, source: OutfitList) {
-    commit({
+  async function deleteOutfit(outfitId: string, source: OutfitList) {
+    if (!await commit({
       ...store,
       outfits: store.outfits.filter((outfit) => outfit.id !== outfitId),
       favorites: store.favorites.filter((favorite) => favorite !== outfitId),
-    }, '코디를 삭제했어요.')
+    }, '코디를 삭제했어요.')) return
     requestAnimationFrame(() => document.getElementById(listId(source) + '-cards')?.focus({ preventScroll: true }))
   }
 
-  function addRecommendationFavorite(suggestion: RecommendedOutfit, source: OutfitList, tab: OutfitTab) {
+  async function addRecommendationFavorite(suggestion: RecommendedOutfit, source: OutfitList, tab: OutfitTab) {
     const { style, catalogPhoto } = suggestionDraft(tab, suggestion)
     const saved = store.outfits.find((outfit) => sameOutfitPieces(outfit.pieces, suggestion.pieces))
     if (saved) {
       const favorite = store.favorites.includes(saved.id)
       const needsPhoto = saved.recommendationId === suggestion.id && !saved.photo && !saved.catalogPhoto
       if (!favorite || needsPhoto) {
-        commit({
+        if (!await commit({
           ...store,
           outfits: needsPhoto ? store.outfits.map((outfit) => outfit.id === saved.id ? { ...outfit, catalogPhoto } : outfit) : store.outfits,
           favorites: favorite ? store.favorites : [...store.favorites, saved.id],
-        }, '코디를 즐겨찾기에 담았어요.')
+        }, '코디를 즐겨찾기에 담았어요.')) return
       }
       focusOutfit(saved.id, source)
       return
@@ -359,24 +408,25 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
       catalogPhoto,
       recommendationId: suggestion.id,
     }
-    commit({
+    if (!await commit({
       ...store,
       outfits: [...store.outfits, outfit],
       favorites: [...store.favorites, outfit.id],
-    }, '코디를 추가하고 즐겨찾기에 담았어요.')
+    }, '코디를 추가하고 즐겨찾기에 담았어요.')) return
     focusOutfit(outfit.id, source)
   }
 
-  function changeFavorite(outfitId: string, source: OutfitList, tab: OutfitTab) {
+  async function changeFavorite(outfitId: string, source: OutfitList, tab: OutfitTab) {
     const saved = store.favorites.includes(outfitId)
-    commit({
+    if (!await commit({
       ...store,
       favorites: saved ? store.favorites.filter((favorite) => favorite !== outfitId) : [...store.favorites, outfitId],
-    }, saved ? '즐겨찾기에서 해제했어요.' : '즐겨찾기에 추가했어요.')
+    }, saved ? '즐겨찾기에서 해제했어요.' : '즐겨찾기에 추가했어요.')) return
     if (tab === 'favorites' && saved) focusOutfit('add', source)
   }
 
   function openCalendar(date: string) {
+    if (saving.current) return
     setPickerTab(todayTab)
     setCalendarDate(date)
   }
@@ -387,7 +437,7 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
     if (date) requestAnimationFrame(() => document.getElementById(`${calendarId}-day-${date}`)?.focus({ preventScroll: true }))
   }
 
-  function recordOutfit({ outfit, suggestion }: OutfitEntry) {
+  async function recordOutfit({ outfit, suggestion }: OutfitEntry) {
     if (!calendarDate || store.records[calendarDate]) return
     let saved = outfit
     let outfits = store.outfits
@@ -409,16 +459,27 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
       style: saved.style, pieces: saved.pieces,
       photo: saved.photo, catalogPhoto: saved.catalogPhoto, outfitId: saved.id,
     }
-    commit({ ...store, outfits, records: { ...store.records, [calendarDate]: structuredClone(snapshot) } }, '옷차림을 기록했어요.')
+    if (!await commit({ ...store, outfits, records: { ...store.records, [calendarDate]: structuredClone(snapshot) } }, '옷차림을 기록했어요.')) return
     closeCalendar()
   }
 
-  function deleteRecord() {
+  async function deleteRecord() {
     if (!calendarDate || !record) return
-    const records = { ...store.records }
-    delete records[calendarDate]
-    commit({ ...store, records }, '옷차림 기록을 삭제했어요.')
+    const command = deleteRecordCommand(calendarDate, record)
+    const next = command.execute(store)
+    if (!next || !await commit(next)) return
+    setUndoDelete(() => command)
     closeCalendar()
+  }
+
+  async function undoRecordDeletion() {
+    if (!undoDelete) return
+    const next = undoDelete.undo(store)
+    if (!next) {
+      setStatus({ text: '이 날짜에 이미 새 기록이 있어 복원할 수 없어요.', visible: true })
+      return
+    }
+    if (await commit(next, '옷차림 기록을 복원했어요.')) setUndoDelete(undefined)
   }
 
   function renderCard(entry: OutfitEntry, source: OutfitList, tab: OutfitTab, canRefresh: boolean) {
@@ -433,7 +494,7 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
       <article key={suggestion ? `recommendation-${index}` : details.id} id={listId(source) + '-' + details.id} tabIndex={-1}
         aria-label={suggestion ? `${label}, ${pieceDescription}` : label} className="outfit-card">
         {source === 'picker' && (
-          <button type="button" className="outfit-card-select" aria-label={`${outfit?.title || pieceDescription} 코디 기록하기`} onClick={() => recordOutfit(entry)} />
+          <button type="button" className="outfit-card-select" disabled={pending} aria-label={`${outfit?.title || pieceDescription} 코디 기록하기`} onClick={() => recordOutfit(entry)} />
         )}
         <header className="outfit-card-heading">
           {outfit && <button type="button" className="outfit-icon-button outfit-remove" aria-label={`${label} 삭제`} onClick={() => deleteOutfit(outfit.id, source)}><X size={17} aria-hidden="true" /></button>}
@@ -443,14 +504,15 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
           )}
           <div className="outfit-card-actions">
             {suggestion && (
-              <button type="button" className="outfit-icon-button" aria-label={`${pieceDescription} 추천 코디 불러오기`} aria-haspopup="dialog" title="코디를 불러와 수정하고 저장" onClick={() => startAdding(source, tab, suggestion)}><Pencil size={17} aria-hidden="true" /></button>
+              <button type="button" className="outfit-icon-button" disabled={!ready || pending} aria-label={`${pieceDescription} 추천 코디 불러오기`} aria-haspopup="dialog" title="코디를 불러와 수정하고 저장" onClick={() => startAdding(source, tab, suggestion)}><Pencil size={17} aria-hidden="true" /></button>
             )}
             {outfit && (
-              <button type="button" className="outfit-icon-button" aria-label={`${label} 수정`} aria-haspopup="dialog" onClick={() => setEditor({ source, initial: outfit, editing: outfit.id, favorite: false })}><Pencil size={17} aria-hidden="true" /></button>
+              <button type="button" className="outfit-icon-button" disabled={pending} aria-label={`${label} 수정`} aria-haspopup="dialog" onClick={() => setEditor({ source, initial: outfit, editing: outfit.id, favorite: false })}><Pencil size={17} aria-hidden="true" /></button>
             )}
             <button
               type="button"
               className="outfit-icon-button outfit-star"
+              disabled={!ready || pending}
               aria-label={suggestion ? `${pieceDescription} 추천 코디 즐겨찾기 추가` : `${label} 즐겨찾기 ${favorite ? '해제' : '추가'}`}
               aria-pressed={outfit ? favorite : undefined}
               title={favorite ? '즐겨찾기 해제' : '즐겨찾기 추가'}
@@ -507,7 +569,7 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
           )}
           <OutfitCarousel id={prefix + '-cards'} key={`${recommendations}:${key}`}>
             {entries.map((entry) => renderCard(entry, source, tab, recommendation.canRefresh))}
-            <button id={prefix + '-add'} type="button" className="outfit-add-card" aria-haspopup="dialog" onClick={() => startAdding(source, tab)}>
+            <button id={prefix + '-add'} type="button" className="outfit-add-card" disabled={!ready || pending} aria-haspopup="dialog" onClick={() => startAdding(source, tab)}>
               <span><span className="outfit-plus"><Plus size={24} aria-hidden="true" /></span>코디 추가</span>
             </button>
           </OutfitCarousel>
@@ -519,18 +581,38 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
   return (
     <div className="outfit-view">
       <OutfitWeather district={district} current={weather.current} status={weather.status} tips={todayRecommendations.recommendation.tips} retry={weather.retry} />
+      {ready && (importCount > 0 || importResult) && (
+        <div className="outfit-storage-notice">
+          {importCount > 0 && <button type="button" className="outfit-storage-action" disabled={pending} onClick={importSavedOutfits}>이 브라우저 기록 가져오기</button>}
+          {importResult && <span role="status">{importResult}</span>}
+        </div>
+      )}
+      {!ready && (
+        <div className="outfit-storage-notice">
+          <p role="status">{readError || '계정의 코디와 기록을 불러오는 중이에요.'}</p>
+          {readError && <button type="button" className="outfit-storage-action" onClick={retry}>다시 시도</button>}
+        </div>
+      )}
       {renderList('today')}
-      <OutfitCalendar id={calendarId} records={store.records} onOpen={openCalendar} />
+      {ready && <OutfitCalendar id={calendarId} records={store.records} onOpen={openCalendar} />}
+      {undoDelete && (
+        <div className="outfit-undo">
+          <span role="status">{status.visible && !calendarDate && !editor ? status.text : '옷차림 기록을 삭제했어요.'}</span>
+          <button type="button" className="outfit-storage-action" disabled={pending} onClick={undoRecordDeletion}>실행 취소</button>
+          <button type="button" className="outfit-icon-button" aria-label="삭제 알림 닫기" disabled={pending}
+            onClick={() => setUndoDelete(undefined)}><X size={16} aria-hidden="true" /></button>
+        </div>
+      )}
       <p className={status.visible && !calendarDate ? 'outfit-error' : 'outfit-sr-only'} role="status">{status.text}</p>
       {calendarDate && (
-        <CalendarDialog date={calendarDate} detail={Boolean(record)} onClose={closeCalendar}>
+        <CalendarDialog date={calendarDate} detail={Boolean(record)} pending={pending} onClose={closeCalendar}>
           {record ? (
             <>
               <article className="outfit-card">
                 <header className="outfit-card-heading">
                   <OutfitRecordHeading record={record} />
                   <div className="outfit-card-actions">
-                    <button id={calendarId + '-edit'} type="button" className="outfit-icon-button"
+                    <button id={calendarId + '-edit'} type="button" className="outfit-icon-button" disabled={pending}
                       aria-label="등록된 코디 수정" aria-haspopup="dialog"
                       onClick={() => setEditor({ source: 'record', date: calendarDate, initial: record })}>
                       <Pencil size={17} aria-hidden="true" />
@@ -541,7 +623,7 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
                 <OutfitPieces pieces={record.pieces} />
               </article>
               <footer className="outfit-record-footer">
-                <button type="button" className="outfit-record-delete" onClick={deleteRecord}>삭제하기</button>
+                <button type="button" className="outfit-record-delete" disabled={pending} onClick={deleteRecord}>삭제하기</button>
               </footer>
             </>
           ) : renderList('picker')}
@@ -551,6 +633,7 @@ export default function OutfitPanel({ district, position, fallbackAttempt }: {
       {editor && (
         <OutfitEditor
           initial={editor.initial} editing={editor.source === 'record' || Boolean(editor.editing)} colors={store.colors} save={saveOutfit}
+          pending={pending} saveError={status.visible ? status.text : ''}
           catalogPhotoPreview={catalogPhotoStyle(editor.initial.catalogPhoto)}
           addColor={(color) => { if (!store.colors.includes(color)) commit({ ...store, colors: [...store.colors, color] }) }}
           removeColor={(color) => commit({ ...store, colors: store.colors.filter((item) => item !== color) }, `${color} 색상을 목록에서 삭제했어요.`)}

@@ -15,6 +15,8 @@ type EditorProps = {
   initial: OutfitDraft
   catalogPhotoPreview?: CSSProperties
   editing: boolean
+  pending: boolean
+  saveError: string
   colors: string[]
   addColor: (color: string) => void
   removeColor: (color: string) => void
@@ -39,7 +41,7 @@ async function preparePhoto(file: File) {
   }
 }
 
-export default function OutfitEditor({ initial, catalogPhotoPreview, editing, colors, addColor, removeColor, save, onClose }: EditorProps) {
+export default function OutfitEditor({ initial, catalogPhotoPreview, editing, pending, saveError, colors, addColor, removeColor, save, onClose }: EditorProps) {
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const styleSelect = useRef<HTMLSelectElement>(null)
@@ -111,16 +113,18 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, co
   }
 
   return (
-    <dialog ref={dialog} className="outfit-dialog" aria-labelledby={id} onClose={(event) => { if (event.target === event.currentTarget) onClose() }}>
+    <dialog ref={dialog} className="outfit-dialog" aria-labelledby={id}
+      onCancel={(event) => { if (pending) event.preventDefault() }}
+      onClose={(event) => { if (event.target === event.currentTarget) onClose() }}>
       <div className="outfit-dialog-heading">
         <h2 id={id}>{editing ? '내 옷차림 수정' : '내 옷차림 추가'}</h2>
-        <button type="button" className="outfit-dialog-close outfit-editor-close" aria-label="닫기" onClick={() => dialog.current?.close()}>
+        <button type="button" className="outfit-dialog-close outfit-editor-close" aria-label="닫기" disabled={pending} onClick={() => dialog.current?.close()}>
           <X size={19} aria-hidden="true" />
         </button>
       </div>
       <form onSubmit={(event) => {
         event.preventDefault()
-        if (busy) return
+        if (busy || pending) return
         const chosen: Pieces = {}
         for (const kind of pieceKinds) {
           const [name = '', color = ''] = pieces[kind] ?? []
@@ -225,8 +229,8 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, co
             photoButton.current?.focus()
           }}><X size={16} aria-hidden="true" /></button>}
         </div>
-        {error && <p className="outfit-error" role="alert">{error}</p>}
-        <button type="submit" className="outfit-primary" disabled={busy}>{editing ? '수정하기' : '코디 추가'}</button>
+        {(error || saveError) && <p className="outfit-error" role="alert">{error || saveError}</p>}
+        <button type="submit" className="outfit-primary" disabled={busy || pending}>{pending ? '저장 중…' : editing ? '수정하기' : '코디 추가'}</button>
       </form>
       {colorFor && (
         <OutfitColorPicker

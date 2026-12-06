@@ -589,6 +589,37 @@
 .outfit-primary:disabled { opacity: .6; cursor: default; }
 .outfit-error { margin: .5rem 0; color: #9d2736; font-size: .8rem; }
 
+.outfit-storage-notice, .outfit-undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem .75rem;
+  padding: .65rem .85rem;
+  border: 1px solid var(--border);
+  border-radius: .7rem;
+  background: var(--surface);
+  font-size: .86rem;
+}
+.outfit-storage-notice { margin-block: .85rem; }
+.outfit-storage-action {
+  padding: .45rem .65rem;
+  border: 1px solid var(--border);
+  border-radius: .5rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+  cursor: pointer;
+}
+.outfit-storage-action:disabled { opacity: .6; cursor: default; }
+.outfit-undo {
+  position: fixed;
+  z-index: 10;
+  inset-inline-end: 1rem;
+  inset-block-end: calc(var(--bottom-nav-space, 0px) + 1rem);
+  max-width: calc(100% - 2rem);
+  box-shadow: 0 .35rem 1.2rem #14295024;
+}
+
 .outfit-palette-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .36rem .3rem; }
 .outfit-palette-item { position: relative; min-width: 0; }
 .outfit-palette-choice {
