@@ -1,8 +1,10 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import OutfitCarousel from './OutfitCarousel'
 import { OutfitPhoto, OutfitPieces, RecommendationIcon } from './OutfitCardContent'
 import { readOutfitDate, useOutfitDate } from './OutfitDate'
+import { koreanHolidayName } from './koreanHolidays'
 import { outfitDisplayTitle } from './outfitStore'
 import type { OutfitRecord, OutfitStore } from './outfitStore'
 
@@ -38,6 +40,7 @@ export default function OutfitCalendar({ id, records, onOpen }: {
   onOpen: (date: string) => void
 }) {
   const columnsId = useId()
+  const panel = useRef<HTMLDivElement>(null)
   const { dateTime: today } = useOutfitDate()
   const [focus, setFocus] = useState(() => calendarDate(today))
   const [view, setView] = useState<'month' | 'week'>('month')
@@ -51,6 +54,12 @@ export default function OutfitCalendar({ id, records, onOpen }: {
   const days = Array.from({ length: count }, (_, i) => shiftDays(start, i))
   const unit = view === 'week' ? '주' : '월'
 
+  function showMonth() {
+    if (view === 'month') return
+    setView('month')
+    requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'start', inline: 'nearest' }))
+  }
+
   function goToToday() {
     const date = readOutfitDate().dateTime
     setFocus(calendarDate(date))
@@ -61,25 +70,32 @@ export default function OutfitCalendar({ id, records, onOpen }: {
     const key = dateKey(day)
     const record = records[key]
     const name = outfitRecordDateLabel(key)
+    const weekday = day.getUTCDay()
+    const holiday = koreanHolidayName(key)
+    const holidayId = holiday ? `${id}-holiday-${key}` : undefined
     return (
       <div
         key={key} className="outfit-calendar-day"
-        data-weekend={day.getUTCDay() === 0 || day.getUTCDay() === 6 || undefined}
+        data-weekend={weekday === 0 ? 'sunday' : weekday === 6 ? 'saturday' : undefined}
+        data-holiday={Boolean(holiday) || undefined}
         data-outside={view === 'month' && day.getUTCMonth() !== focus.getUTCMonth() || undefined}
         data-today={key === today || undefined}
       >
         <time className="outfit-calendar-date" dateTime={key} aria-current={key === today ? 'date' : undefined}>{dayNumber(day)}</time>
+        {holiday && <span className="outfit-calendar-holiday" id={holidayId}>{holiday}</span>}
         {record ? (
           <article className={view === 'week' ? 'outfit-calendar-entry outfit-card' : 'outfit-calendar-entry'}>
             {view === 'week' && <header className="outfit-card-heading"><OutfitRecordHeading record={record} /></header>}
             <OutfitPhoto {...record} />
             {view === 'week' && <OutfitPieces pieces={record.pieces} />}
             <button id={`${id}-day-${key}`} type="button" className="outfit-card-select"
-              aria-label={`${name} 옷차림 기록 보기`} aria-haspopup="dialog" onClick={() => onOpen(key)} />
+              aria-label={`${name} 옷차림 기록 보기`} aria-describedby={holidayId} title={holiday}
+              aria-haspopup="dialog" onClick={() => onOpen(key)} />
           </article>
         ) : (
           <button id={`${id}-day-${key}`} type="button" className="outfit-calendar-add"
-            aria-label={`${name} 코디 추가`} aria-haspopup="dialog" onClick={() => onOpen(key)}>
+            aria-label={`${name} 코디 추가`} aria-describedby={holidayId} title={holiday}
+            aria-haspopup="dialog" onClick={() => onOpen(key)}>
             <span className="outfit-calendar-plus"><Plus size={17} aria-hidden="true" /></span>
           </button>
         )}
@@ -90,11 +106,11 @@ export default function OutfitCalendar({ id, records, onOpen }: {
   return (
     <section className="outfit-calendar" aria-labelledby={id + '-calendar-heading'}>
       <h2 id={id + '-calendar-heading'} className="outfit-calendar-heading">옷차림 기록하기</h2>
-      <div className="outfit-calendar-panel">
+      <div className="outfit-calendar-panel" ref={panel}>
         <div className="outfit-calendar-toolbar">
           <h3 aria-live="polite">{focus.getUTCFullYear()}년 {monthNumber(focus)}월</h3>
           <div className="outfit-calendar-switch" role="group" aria-label="달력 보기">
-            <button type="button" aria-pressed={view === 'month'} onClick={() => setView('month')}>월별</button>
+            <button type="button" aria-pressed={view === 'month'} onClick={showMonth}>월별</button>
             <button type="button" aria-pressed={view === 'week'} onClick={() => setView('week')}>주별</button>
           </div>
           {view === 'week' && <p className="outfit-calendar-range">{monthNumber(start)}월 {dayNumber(start)}일 – {monthNumber(start) !== monthNumber(end) && `${monthNumber(end)}월 `}{dayNumber(end)}일</p>}
@@ -105,7 +121,7 @@ export default function OutfitCalendar({ id, records, onOpen }: {
           </div>
         </div>
         {view === 'month' ? (
-          <div className="outfit-calendar-month" data-outfit-scroll>
+          <div className="outfit-calendar-month" style={{ '--outfit-calendar-rows': count / 7 } as CSSProperties} data-outfit-scroll>
             {weekdays.map(day => <div className="outfit-calendar-weekday" key={day}>{day}</div>)}
             {days.map(renderDay)}
           </div>
