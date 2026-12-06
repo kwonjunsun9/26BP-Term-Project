@@ -58,6 +58,30 @@ export function getGuestOutfitImport(guest: OutfitData, account: OutfitData): Ou
   }
 }
 
+export async function checkAccountOutfitConnection(origin: string, project: string, uid: string, token: string, signal: AbortSignal) {
+  const parent = `${origin}/v1/projects/${encodeURIComponent(project)}/databases/(default)/documents/users/${encodeURIComponent(uid)}`
+  const responses = await Promise.all(['records', 'outfits'].map((kind) =>
+    fetch(`${parent}/${kind}?pageSize=1&mask.fieldPaths=connectionCheck`, {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+      signal,
+    }),
+  ))
+  const failure = responses.find((response) => !response.ok)
+  if (!failure) return 'listen-timeout'
+  if (failure.status === 404) return 'not-found'
+  if (failure.status === 401) return 'unauthenticated'
+  if (failure.status === 403) {
+    const body = await failure.json().catch(() => undefined)
+    const details: ({ reason?: string } | null)[] | undefined = body?.error?.details
+    if (Array.isArray(details) && details.some((detail) =>
+      detail?.reason === 'SERVICE_DISABLED' || detail?.reason === 'API_KEY_SERVICE_BLOCKED',
+    )) return 'service-disabled'
+    return 'permission-denied'
+  }
+  return 'unavailable'
+}
+
 export function observeAccountOutfits(db: Firestore, uid: string, publish: (data: OutfitData) => void, onError: (error: Error) => void) {
   let outfits: Pick<OutfitData, 'outfits' | 'favorites'> | undefined
   let records: OutfitData['records'] | undefined

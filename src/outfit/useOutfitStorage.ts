@@ -1,21 +1,26 @@
 import { useEffect, useMemo, useState } from 'react'
 import { FirebaseError } from 'firebase/app'
-import { firestore } from '../firebase'
-import { getGuestOutfitImport, importAccountOutfits, observeAccountOutfits, saveAccountOutfits } from './outfitFirestore'
+import { auth, firestore, firestoreOrigin } from '../firebase'
+import { checkAccountOutfitConnection, getGuestOutfitImport, importAccountOutfits, observeAccountOutfits, saveAccountOutfits } from './outfitFirestore'
 import { outfitStorageKey, readOutfitStore, writeOutfitStore } from './outfitStore'
 import type { OutfitData, OutfitStore } from './outfitStore'
 
 const empty: OutfitData = { outfits: [], records: {}, favorites: [] }
 const accountLoadTimeout = 10_000
 
-function accountReadMessage(error: Error) {
-  const code = error instanceof FirebaseError ? error.code : ''
+function accountReadMessage(code: string) {
   switch (code) {
     case 'permission-denied':
       return '계정 기록을 읽을 권한이 없어요. 현재 Firebase 프로젝트에 Firestore 규칙이 적용됐는지 확인해 주세요.'
     case 'not-found':
     case 'failed-precondition':
       return '계정 저장소를 열 수 없어요. Firebase 프로젝트의 기본 Cloud Firestore 데이터베이스 설정을 확인해 주세요.'
+    case 'service-disabled':
+      return '현재 프로젝트에서 Cloud Firestore API를 사용할 수 없어요. Firebase 프로젝트의 API 사용 설정을 확인해 주세요.'
+    case 'unauthenticated':
+      return '계정 인증을 확인하지 못했어요. 로그아웃 후 다시 로그인해 주세요.'
+    case 'listen-timeout':
+      return '계정 저장소에는 연결됐지만 실시간 응답이 지연됐어요. 네트워크를 확인하고 다시 시도해 주세요.'
     default:
       return '계정의 코디와 기록을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.'
   }
@@ -46,22 +51,44 @@ export default function useOutfitStorage(uid?: string) {
       return
     }
 
+    const project = firestore.app.options.projectId
+    const probe = new AbortController()
     let failed = false
+    async function diagnose() {
+      const user = auth?.currentUser
+      if (!project || !user || user.uid !== uid) return
+      const deadline = window.setTimeout(() => probe.abort(), 5000)
+      try {
+        const token = await user.getIdToken()
+        if (probe.signal.aborted) return
+        const code = await checkAccountOutfitConnection(firestoreOrigin, project, uid, token, probe.signal)
+        if (!probe.signal.aborted) setReadError(accountReadMessage(code))
+      } catch {
+        // Keep the original timeout message if the diagnostic request also fails.
+      } finally {
+        window.clearTimeout(deadline)
+      }
+    }
+
     const timeout = window.setTimeout(() => {
       setReadError('계정 저장소의 응답을 받지 못했어요. 연결과 Cloud Firestore 설정을 확인하고 다시 시도해 주세요.')
+      void diagnose()
     }, accountLoadTimeout)
     const stop = observeAccountOutfits(firestore, uid, (data) => {
       if (failed) return
       window.clearTimeout(timeout)
+      probe.abort()
       setAccount(data)
       setReadError('')
     }, (error) => {
       failed = true
       window.clearTimeout(timeout)
-      setReadError(accountReadMessage(error))
+      probe.abort()
+      setReadError(accountReadMessage(error instanceof FirebaseError ? error.code : ''))
     })
     return () => {
       window.clearTimeout(timeout)
+      probe.abort()
       stop()
     }
   }, [uid, attempt])

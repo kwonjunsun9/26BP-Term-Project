@@ -51,7 +51,7 @@ npx firebase-tools deploy --only firestore:rules --project YOUR_PROJECT_ID
 
 비로그인 요청과 다른 계정의 요청은 `firestore.rules`에서 거절됩니다. 연결된 코디와 날짜 기록을 함께 수정할 때는 하나의 트랜잭션으로 처리합니다. 다른 화면에서 같은 문서가 먼저 변경됐다면 최신 내용을 확인한 뒤 다시 저장해야 합니다.
 
-로그인은 되지만 계정 기록이 열리지 않으면 `.env.local`의 `VITE_FIREBASE_PROJECT_ID`에 해당하는 Firebase 프로젝트에서 **Firestore Database**가 생성됐는지, 위 명령으로 같은 프로젝트에 규칙을 적용했는지 확인합니다. 연결이 지연되면 추천은 계속 볼 수 있고, 계정 기록과 저장 버튼은 서버에서 읽기가 확인된 뒤 열립니다.
+로그인은 되지만 계정 기록이 열리지 않으면 `.env.local`의 `VITE_FIREBASE_PROJECT_ID`에 해당하는 Firebase 프로젝트에서 **Firestore Database**의 데이터베이스 ID가 `(default)`인지, 위 명령으로 같은 프로젝트에 규칙을 적용했는지 확인합니다. 연결 지연 시 앱은 로그인한 계정의 읽기 요청으로 데이터베이스와 권한 상태를 진단합니다. 추천은 계속 표시되며 계정 기록과 저장 버튼은 실시간 구독이 확인된 뒤 열립니다.
 
 ### 테스트
 
