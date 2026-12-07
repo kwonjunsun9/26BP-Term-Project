@@ -1,6 +1,7 @@
 import { createEnvironmentalWeather } from './environmentalWeather.mjs'
 import { getWeatherForecast } from './kmaForecast.mjs'
 import { getKmaTimes, toCurrentWeather, toDailyTemperatures } from './kmaWeatherAdapter.mjs'
+import { createRequestCache } from './requestCache.mjs'
 
 const villageService = 'VilageFcstInfoService_2.0'
 const midTermService = 'MidFcstInfoService'
@@ -22,28 +23,6 @@ async function requestPage(fetchImpl, serviceKey, service, operation, params) {
   const perPage = Number(body.numOfRows) || items.length
   const pages = perPage ? Math.ceil(Number(body.totalCount) / perPage) : 1
   return { items, pages: Number.isFinite(pages) ? pages : 1 }
-}
-
-function createRequestCache(now, ttl, capacity) {
-  const entries = new Map()
-  return (key, load) => {
-    const cached = entries.get(key)
-    if (cached && cached.expiresAt > now()) return { promise: cached.promise, hit: cached.ready }
-    entries.delete(key)
-    if (entries.size >= capacity) entries.delete(entries.keys().next().value)
-
-    const entry = { ready: false, expiresAt: Infinity }
-    entry.promise = Promise.resolve().then(load).then((value) => {
-      entry.expiresAt = now() + ttl
-      entry.ready = true
-      return value
-    }).catch((error) => {
-      if (entries.get(key) === entry) entries.delete(key)
-      throw error
-    })
-    entries.set(key, entry)
-    return { promise: entry.promise, hit: false }
-  }
 }
 
 function sendJson(res, status, data) {

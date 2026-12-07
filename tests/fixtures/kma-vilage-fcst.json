@@ -1,0 +1,21 @@
+{
+  "response": {
+    "header": { "resultCode": "00" },
+    "body": {
+      "numOfRows": 8,
+      "totalCount": 8,
+      "items": {
+        "item": [
+          { "baseDate": "20261207", "baseTime": "1100", "fcstDate": "20261208", "fcstTime": "0600", "category": "TMN", "fcstValue": "-5" },
+          { "baseDate": "20261207", "baseTime": "1100", "fcstDate": "20261208", "fcstTime": "1500", "category": "TMX", "fcstValue": "3" },
+          { "baseDate": "20261207", "baseTime": "1100", "fcstDate": "20261207", "fcstTime": "0600", "category": "TMN", "fcstValue": "-2.0" },
+          { "baseDate": "20261207", "baseTime": "1100", "fcstDate": "20261207", "fcstTime": "1500", "category": "TMX", "fcstValue": "6.0" },
+          { "baseDate": "20261207", "baseTime": "1100", "fcstDate": "20261207", "fcstTime": "1400", "category": "POP", "fcstValue": "20" },
+          { "baseDate": "20261207", "baseTime": "1100", "fcstDate": "20261207", "fcstTime": "1400", "category": "SKY", "fcstValue": "1" },
+          { "baseDate": "20261207", "baseTime": "1100", "fcstDate": "20261207", "fcstTime": "1500", "category": "POP", "fcstValue": "90" },
+          { "baseDate": "20261207", "baseTime": "1100", "fcstDate": "20261207", "fcstTime": "1500", "category": "SKY", "fcstValue": "4" }
+        ]
+      }
+    }
+  }
+}

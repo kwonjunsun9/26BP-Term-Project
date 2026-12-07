@@ -1,0 +1,18 @@
+{
+  "response": {
+    "header": { "resultCode": "00" },
+    "body": {
+      "numOfRows": 5,
+      "totalCount": 5,
+      "items": {
+        "item": [
+          { "baseDate": "20261207", "baseTime": "1300", "category": "T1H", "obsrValue": "4.5" },
+          { "baseDate": "20261207", "baseTime": "1300", "category": "REH", "obsrValue": "70" },
+          { "baseDate": "20261207", "baseTime": "1300", "category": "WSD", "obsrValue": "5" },
+          { "baseDate": "20261207", "baseTime": "1300", "category": "VEC", "obsrValue": "270" },
+          { "baseDate": "20261207", "baseTime": "1300", "category": "PTY", "obsrValue": "0" }
+        ]
+      }
+    }
+  }
+}
