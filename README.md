@@ -59,6 +59,8 @@ npx firebase-tools deploy --only firestore:rules --project YOUR_PROJECT_ID
 
 비로그인 요청과 다른 계정의 요청은 `firestore.rules`에서 거절됩니다. 연결된 코디와 날짜 기록을 함께 수정할 때는 하나의 트랜잭션으로 처리합니다. 다른 화면에서 같은 문서가 먼저 변경됐다면 최신 내용을 확인한 뒤 다시 저장해야 합니다.
 
+코디와 기록을 생성하거나 수정할 때 Rules가 필드의 종류와 값의 범위를 검사합니다. 제목은 8자, 의상 이름은 20자, 색상은 32자, 사진 문자열은 700,000자까지 저장할 수 있습니다. 카탈로그에서 불러온 긴 의상 이름도 이 범위에서 저장됩니다. 날짜 기록의 문서 ID는 `YYYY-MM-DD` 형식으로 검사하며, 실제 달력 날짜 선택은 앱에서 처리합니다.
+
 로그인은 되지만 계정 기록이 열리지 않으면 `.env.local`의 `VITE_FIREBASE_PROJECT_ID`에 해당하는 Firebase 프로젝트에서 **Firestore Database**의 데이터베이스 ID가 `(default)`인지, 위 명령으로 같은 프로젝트에 규칙을 적용했는지 확인합니다. 연결 지연 시 앱은 로그인한 계정의 읽기 요청으로 데이터베이스와 권한 상태를 진단합니다. 추천은 계속 표시되며 계정 기록과 저장 버튼은 실시간 구독이 확인된 뒤 열립니다.
 
 ### 테스트
@@ -80,7 +82,8 @@ npx --yes firebase-tools@15.38.1 emulators:exec --project demo-won --only auth,f
 | `tests/pending-outfit-action.test.mjs` | 로그인 전 작업의 임시 보관, 한 번만 복원, 만료와 형식 검사 |
 | `tests/account-outfit-connection.test.mjs` | 계정 구독의 시간 초과, REST 진단, 데이터가 도착했을 때의 진단 취소 |
 | `tests/outfit-device-settings.test.mjs` | 기존 기기 설정 유지, 코디와 기록을 제외한 설정 저장 |
-| `tests/outfit-firestore.emulator.mjs` | Firestore Rules · 소유자만 접근, Observer · 다른 세션의 변경 수신, Command · 삭제한 기록 복원 |
+| `tests/outfit-validation.test.mjs` | 편집기 입력 검사 · 카탈로그 저장과 경계값 허용, 잘못된 필드 형식 거절 |
+| `tests/outfit-firestore.emulator.mjs` | Firestore Rules · 소유자만 접근, 쓰기 형식과 거절 후 기존 데이터 보존, Observer · 다른 세션의 변경 수신, Command · 삭제한 기록 복원 |
 
 브라우저를 로컬 에뮬레이터에 연결할 때는 `.env.local`의 Firebase 프로젝트 ID를 `demo-won`으로 설정하고 나머지 Firebase 항목에도 테스트용 값을 넣은 뒤 `VITE_FIREBASE_USE_EMULATORS=true`를 추가합니다. 개발 서버는 Auth 9099번, Firestore 8189번을 사용합니다.
 
