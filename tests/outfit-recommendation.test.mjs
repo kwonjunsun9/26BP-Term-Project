@@ -5,7 +5,7 @@ import { photoCatalog, pickPhotos } from '../src/outfit/outfit-photo-catalog.ts'
 import { outfitColorValue } from '../src/outfit/outfitColors.ts'
 import { getOutfitRecommendation, outfitStyles, replaceOutfitRecommendation } from '../src/outfit/recommendation.ts'
 
-test('uses every temperature boundary and changes clothes when cold sensitivity changes', () => {
+test('uses every feels-like temperature boundary', () => {
   const ranges = [
     [4.9, /패딩/], [5, /도톰한 겉옷/], [9, /트렌치코트/], [12, /셔츠나 티셔츠/],
     [17, /가볍게 겹쳐/], [20, /긴팔/], [23, /반팔/], [28, /민소매/],
@@ -13,10 +13,6 @@ test('uses every temperature boundary and changes clothes when cold sensitivity 
   for (const [feelsLike, reason] of ranges) {
     assert.match(getOutfitRecommendation({ feelsLike }).reason, reason)
   }
-
-  const weather = { feelsLike: 9 }
-  assert.deepEqual(getOutfitRecommendation(weather, { sensitivity: 'less' }), getOutfitRecommendation({ feelsLike: 12 }))
-  assert.deepEqual(getOutfitRecommendation(weather, { sensitivity: 'more' }), getOutfitRecommendation({ feelsLike: 6 }))
 })
 
 test('uses the existing style explanation and shows no temperature prefix', () => {

@@ -611,6 +611,13 @@
   cursor: pointer;
 }
 .outfit-storage-action:disabled { opacity: .6; cursor: default; }
+.outfit-record-today { margin-block-start: .65rem; }
+.outfit-login-card { justify-content: space-between; }
+.outfit-login-card h2 { margin: 0 0 .2rem; font-size: 1rem; }
+.outfit-login-card p, .outfit-login-dialog p { margin: 0; color: var(--muted); }
+.outfit-login-dialog { max-width: 24rem; }
+.outfit-login-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem; margin-block: .9rem; }
+.outfit-login-actions .google-login { margin: 0; }
 .outfit-undo {
   position: fixed;
   z-index: 10;

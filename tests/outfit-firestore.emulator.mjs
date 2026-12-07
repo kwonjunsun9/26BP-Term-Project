@@ -3,7 +3,7 @@ import test from 'node:test'
 import { deleteApp, initializeApp } from 'firebase/app'
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth, signInWithEmailAndPassword } from 'firebase/auth'
 import { connectFirestoreEmulator, doc, getDocFromServer, getFirestore, setDoc, terminate } from 'firebase/firestore'
-import { OutfitConflict, importAccountOutfits, observeAccountOutfits, saveAccountOutfits } from '../src/outfit/outfitFirestore.ts'
+import { OutfitConflict, observeAccountOutfits, saveAccountOutfits } from '../src/outfit/outfitFirestore.ts'
 import { deleteRecordCommand } from '../src/outfit/outfitRecordCommand.ts'
 
 const projectId = 'demo-won'
@@ -41,7 +41,7 @@ async function observed(db, uid, isExpected) {
   }
 }
 
-test('account data is private, observable across sessions, undoable, and imported without replacing duplicates', { timeout: 45_000 }, async () => {
+test('account data is private, observable across sessions, and undoable', { timeout: 45_000 }, async () => {
   const suffix = Date.now()
   const owner = createClient('owner')
   const other = createClient('other')
@@ -85,13 +85,6 @@ test('account data is private, observable across sessions, undoable, and importe
     await saveAccountOutfits(owner.db, uid, deleted, remove.undo(deleted))
     const restored = await observed(secondDevice.db, uid, (state) => state.records[date]?.title === '수정 기록')
     assert.deepEqual(restored.records[date], edited.records[date])
-
-    const imported = { ...next, records: { [date]: record, '2026-12-08': record } }
-    assert.equal(await importAccountOutfits(owner.db, uid, imported), 1)
-    assert.equal(await importAccountOutfits(owner.db, uid, imported), 0)
-    const merged = await observed(secondDevice.db, uid, (state) => Boolean(state.records['2026-12-08']))
-    assert.equal(merged.records[date].title, '수정 기록')
-    assert.equal(merged.outfits.length, 1)
   } finally {
     await Promise.all(clients.map(async ({ app, db }) => {
       await terminate(db)

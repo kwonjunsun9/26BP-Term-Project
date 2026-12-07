@@ -20,7 +20,6 @@ export const pieceKinds = Object.keys(pieceLabels) as PieceKind[]
 export type Piece = readonly [name: string, color: string]
 export type Pieces = Partial<Record<PieceKind, Piece>>
 
-type ColdSensitivity = 'less' | 'normal' | 'more'
 export type RecommendedOutfit = {
   id: string
   styles: readonly OutfitStyle[]
@@ -31,12 +30,6 @@ export type RecommendedOutfit = {
 
 const limits = {
   foldingUmbrella: 1, largeUmbrella: 3, avoidOutdoors: 30, strongWind: 8,
-}
-
-const temperatureStrategies: Record<ColdSensitivity, (temperature: number) => number> = {
-  less: (temperature) => temperature + 3,
-  normal: (temperature) => temperature,
-  more: (temperature) => temperature - 3,
 }
 
 type TemperatureGuide = {
@@ -142,7 +135,7 @@ type RecommendationWeather = {
   rainfall?: string | number | null
 }
 
-type RecommendationSettings = { sensitivity: ColdSensitivity; style: OutfitStyle | null; gender: Gender; round: number }
+type RecommendationSettings = { style: OutfitStyle | null; gender: Gender; round: number }
 export type OutingTip = { kind: 'rain' | 'wind' | 'dust'; text: string }
 type Recommendation = { outfits: RecommendedOutfit[]; reason: string; tips: OutingTip[]; canRefresh: boolean; canRotate: boolean }
 type Recommender = (weather: RecommendationWeather, settings: RecommendationSettings) => Recommendation
@@ -159,14 +152,13 @@ function buildOutfit(photo: ReadyPhoto, style: OutfitStyle, round: number): Reco
   return { id: photo.id, styles: [style], pieces, sheet: photo.sheet, slot: photo.slot }
 }
 
-function baseOutfits({ feelsLike }: RecommendationWeather, { sensitivity, style, gender, round }: RecommendationSettings): Recommendation {
+function baseOutfits({ feelsLike }: RecommendationWeather, { style, gender, round }: RecommendationSettings): Recommendation {
   if (feelsLike == null || !Number.isFinite(feelsLike) || style === null) {
     return { outfits: [], reason: '', tips: [], canRefresh: false, canRotate: false }
   }
 
-  const adjusted = temperatureStrategies[sensitivity](feelsLike)
-  const { photos, canRefresh, canRotate } = pickPhotos(adjusted, catalogStyles[style], gender, { count: 2, round })
-  const guide = guides.find(({ below }) => adjusted < below)
+  const { photos, canRefresh, canRotate } = pickPhotos(feelsLike, catalogStyles[style], gender, { count: 2, round })
+  const guide = guides.find(({ below }) => feelsLike < below)
   return {
     outfits: photos.map((photo, index) => buildOutfit(photo, style, round + index)),
     reason: photos.length ? guide?.reasons[style] ?? '' : '',
@@ -218,9 +210,9 @@ const recommend = withDustTip(withWindTip(withRainTip(baseOutfits)))
 
 export function getOutfitRecommendation(
   weather: RecommendationWeather,
-  { sensitivity = 'normal', style = 'daily', gender = 'men', round = 0 }: Partial<RecommendationSettings> = {},
+  { style = 'daily', gender = 'men', round = 0 }: Partial<RecommendationSettings> = {},
 ): Recommendation {
-  return recommend(weather, { sensitivity, style, gender, round })
+  return recommend(weather, { style, gender, round })
 }
 
 export function replaceOutfitRecommendation(
