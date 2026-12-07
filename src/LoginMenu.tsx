@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { FirebaseError } from 'firebase/app'
-import { GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth'
+import { signOut } from 'firebase/auth'
 import { UserRound, X } from 'lucide-react'
 import googleMark from './assets/google-mark.webp'
+import { loginErrorMessage, signInWithGoogle } from './auth'
 import { auth } from './firebase'
 import type { User } from 'firebase/auth'
 
@@ -49,21 +49,11 @@ export default function LoginMenu({ user }: { user: User | null | undefined }) {
 
   async function handleAccountAction() {
     if (busy || user === undefined) return
-    if (!auth) {
-      setNotice('Firebase 로그인 설정이 필요해요.')
-      return
-    }
-
     setBusy(true)
     setNotice('')
     try {
-      if (user) {
-        await signOut(auth)
-      } else {
-        const provider = new GoogleAuthProvider()
-        provider.setCustomParameters({ prompt: 'select_account' })
-        await signInWithPopup(auth, provider)
-      }
+      if (user && auth) await signOut(auth)
+      else await signInWithGoogle()
     } catch (error) {
       setNotice(user ? '로그아웃하지 못했어요. 다시 시도해 주세요.' : loginErrorMessage(error))
     } finally {
@@ -137,22 +127,4 @@ export default function LoginMenu({ user }: { user: User | null | undefined }) {
       </section>
     </div>
   )
-}
-
-function loginErrorMessage(error: unknown) {
-  switch (error instanceof FirebaseError ? error.code : '') {
-    case 'auth/popup-closed-by-user':
-    case 'auth/cancelled-popup-request':
-      return ''
-    case 'auth/popup-blocked':
-      return '로그인 창이 차단됐어요. 브라우저에서 팝업을 허용하고 다시 시도해 주세요.'
-    case 'auth/network-request-failed':
-      return '로그인에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'
-    case 'auth/unauthorized-domain':
-      return '이 주소에서 Google 로그인이 허용되지 않았어요.'
-    case 'auth/operation-not-allowed':
-      return 'Firebase에서 Google 로그인이 활성화되지 않았어요.'
-    default:
-      return 'Google 로그인에 실패했어요. 다시 시도해 주세요.'
-  }
 }

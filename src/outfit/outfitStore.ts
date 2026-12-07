@@ -1,6 +1,6 @@
 import type { OutfitStyle, PieceKind, Pieces } from './recommendation'
-import { pieceKinds } from './recommendation'
-import { photoCatalog } from './outfit-photo-catalog'
+import { pieceKinds } from './recommendation.ts'
+import { photoCatalog } from './outfit-photo-catalog.ts'
 import type { Gender, ReadyPhoto } from './outfit-photo-catalog'
 
 export type CatalogPhoto = Pick<ReadyPhoto, 'sheet' | 'slot'> & { shoeName?: string }
@@ -38,24 +38,19 @@ export type OutfitData = {
   records: Partial<Record<string, OutfitRecord>>
   favorites: string[]
 }
-export type OutfitStore = OutfitData & RecommendationPreferences & {
+export type DeviceSettings = RecommendationPreferences & {
   colors: string[]
   pickerPreferences: RecommendationPreferences
 }
+export type OutfitStore = OutfitData & DeviceSettings
 
-export const outfitStorageKey = 'today-outfit.outfits'
+export const deviceSettingsKey = 'today-outfit.outfit-settings'
+const legacyOutfitStorageKey = 'today-outfit.outfits'
 const defaultPreferences: RecommendationPreferences = { recommendations: true, gender: 'men' }
 const defaultOutfitTitle = '내 코디'
 
 export function outfitDisplayTitle(outfit: Pick<PersonalOutfit, 'title' | 'showDefaultTitle' | 'recommendationId'>) {
   return outfit.title || (outfit.showDefaultTitle || outfit.recommendationId ? defaultOutfitTitle : '')
-}
-
-function normalizeLegacyOutfitTitle<T extends Pick<PersonalOutfit, 'title' | 'showDefaultTitle' | 'catalogPhoto' | 'recommendationId'>>(outfit: T): T {
-  if (outfit.showDefaultTitle === undefined && outfit.title === defaultOutfitTitle && (outfit.catalogPhoto || outfit.recommendationId)) {
-    return { ...outfit, title: '', showDefaultTitle: true }
-  }
-  return outfit
 }
 
 export function sameOutfitPieces(first: Pieces, second: Pieces) {
@@ -75,20 +70,16 @@ export function findRecordedOutfit(record: OutfitRecord, outfits: PersonalOutfit
   return matches.length === 1 ? matches[0] : undefined
 }
 
-export function readOutfitStore(): OutfitStore {
-  const empty: OutfitStore = { outfits: [], records: {}, favorites: [], colors: [], ...defaultPreferences, pickerPreferences: defaultPreferences }
+export function readDeviceSettings(): DeviceSettings {
+  const empty: DeviceSettings = { colors: [], ...defaultPreferences, pickerPreferences: defaultPreferences }
   try {
-    const value = JSON.parse(localStorage.getItem(outfitStorageKey) ?? 'null') as Partial<OutfitStore> | null
+    const value = JSON.parse(localStorage.getItem(deviceSettingsKey) ?? localStorage.getItem(legacyOutfitStorageKey) ?? 'null') as Partial<DeviceSettings> | null
     const todayPreferences: RecommendationPreferences = {
       recommendations: value?.recommendations !== false,
       gender: value?.gender === 'women' ? 'women' : 'men',
     }
     const picker = value?.pickerPreferences
-    const records = value?.records && typeof value.records === 'object' && !Array.isArray(value.records) ? value.records : {}
     return {
-      outfits: Array.isArray(value?.outfits) ? value.outfits.map(normalizeLegacyOutfitTitle) : [],
-      records: Object.fromEntries(Object.entries(records).map(([date, record]) => [date, record && normalizeLegacyOutfitTitle(record)])),
-      favorites: Array.isArray(value?.favorites) ? value.favorites : [],
       colors: Array.isArray(value?.colors) ? value.colors : [],
       ...todayPreferences,
       pickerPreferences: {
@@ -101,9 +92,9 @@ export function readOutfitStore(): OutfitStore {
   }
 }
 
-export function writeOutfitStore(store: OutfitStore) {
+export function writeDeviceSettings({ colors, gender, recommendations, pickerPreferences }: DeviceSettings) {
   try {
-    localStorage.setItem(outfitStorageKey, JSON.stringify(store))
+    localStorage.setItem(deviceSettingsKey, JSON.stringify({ colors, gender, recommendations, pickerPreferences }))
     return true
   } catch {
     return false

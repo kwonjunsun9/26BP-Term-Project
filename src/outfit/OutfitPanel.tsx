@@ -1,10 +1,12 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { BriefcaseBusiness, Footprints, Heart, Info, Pencil, Plus, RefreshCw, Shirt, Star, X } from 'lucide-react'
 import type { WeatherPosition } from '../weather'
+import LoginRequiredDialog from './LoginRequiredDialog'
 import OutfitCarousel from './OutfitCarousel'
 import OutfitCalendar, { OutfitRecordHeading, outfitRecordDateLabel } from './OutfitCalendar'
 import { OutfitPhoto, OutfitPieces, RecommendationIcon, catalogPhotoStyle } from './OutfitCardContent'
+import { readOutfitDate } from './OutfitDate'
 import OutfitEditor from './OutfitEditor'
 import type { OutfitDraft } from './OutfitEditor'
 import OutfitWeather, { useOutfitWeather } from './OutfitWeather'
@@ -14,6 +16,8 @@ import { OutfitConflict, sameOutfitSnapshot } from './outfitFirestore'
 import { deleteRecordCommand } from './outfitRecordCommand'
 import { advanceOutfitRound, findRecordedOutfit, matchingCatalogPhoto, outfitDisplayTitle, readOutfitRound, sameOutfitPieces } from './outfitStore'
 import type { OutfitList, OutfitRecord, OutfitStore, PersonalOutfit } from './outfitStore'
+import { clearPendingAction, savePendingAction, takePendingAction } from './pendingOutfitAction'
+import type { PendingOutfitAction } from './pendingOutfitAction'
 import { getOutfitRecommendation, outfitStyles, pieceKinds, replaceOutfitRecommendation } from './recommendation'
 import type { OutfitStyle, OutfitTab, RecommendedOutfit } from './recommendation'
 import './outfit.css'
@@ -170,14 +174,28 @@ function CalendarDialog({ date, detail, pending, onClose, children }: {
   )
 }
 
-export default function OutfitPanel({ uid, district, position, fallbackAttempt }: {
+function OutfitLoginCard({ title, description, onLogin }: { title: string; description: string; onLogin: () => void }) {
+  return (
+    <section className="outfit-storage-notice outfit-login-card" aria-label={title}>
+      <div>
+        <h2>{title}</h2>
+        <p>{description}</p>
+      </div>
+      <button type="button" className="outfit-storage-action" aria-haspopup="dialog" onClick={onLogin}>Google 로그인</button>
+    </section>
+  )
+}
+
+export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, district, position, fallbackAttempt }: {
   uid?: string
+  resumeAfterLogin: boolean
+  onOutfitLogin: (uid: string | undefined) => void
   district: string
   position: WeatherPosition | null
   fallbackAttempt: number
 }) {
   const id = useId()
-  const { store, save, ready, readError, retry, importCount, importGuestData } = useOutfitStorage(uid)
+  const { store, save, ready, canWrite, readError, retry } = useOutfitStorage(uid)
   const [todayTab, setTodayTab] = useState<OutfitTab>('daily')
   const [pickerTab, setPickerTab] = useState<OutfitTab>('daily')
   const [rounds, setRounds] = useState(() => ({ today: readOutfitRound('today'), picker: readOutfitRound('picker') }))
@@ -188,7 +206,7 @@ export default function OutfitPanel({ uid, district, position, fallbackAttempt }
   const record = calendarDate ? store.records[calendarDate] : undefined
   const [status, setStatus] = useState({ text: '', visible: false })
   const [undoDelete, setUndoDelete] = useState<ReturnType<typeof deleteRecordCommand>>()
-  const [importResult, setImportResult] = useState('')
+  const [loginPrompt, setLoginPrompt] = useState<{ action?: PendingOutfitAction } | null>(null)
   const [pending, setPending] = useState(false)
   const saving = useRef(false)
   const weather = useOutfitWeather(position, fallbackAttempt)
@@ -201,6 +219,41 @@ export default function OutfitPanel({ uid, district, position, fallbackAttempt }
   }
   const hasTemperature = feelsLike != null && Number.isFinite(feelsLike)
   const todayRecommendations = getListRecommendations('today', todayTab)
+
+  const resumeAction = useEffectEvent(() => {
+    const action = takePendingAction()
+    onOutfitLogin(undefined)
+    if (!action) {
+      setStatus({ text: '임시로 저장한 작업을 찾을 수 없어요. 다시 시도해 주세요.', visible: true })
+      return
+    }
+    if (action.kind === 'save-draft') {
+      setEditor({ source: action.source, initial: action.draft, favorite: action.favorite ?? false, editing: action.editing })
+    } else if (action.kind === 'record') {
+      void recordOutfit(action.date, { suggestion: action.suggestion }, action.suggestion.styles[0])
+    } else {
+      void addRecommendationFavorite(action.suggestion, 'today', action.suggestion.styles[0])
+    }
+  })
+
+  useEffect(() => {
+    if (canWrite && resumeAfterLogin) resumeAction()
+  }, [canWrite, resumeAfterLogin])
+
+  function requireLogin(action?: PendingOutfitAction) {
+    clearPendingAction()
+    onOutfitLogin(undefined)
+    if (action && !savePendingAction(action)) {
+      setStatus({ text: '브라우저에 작업을 임시 저장하지 못했어요. 저장 공간을 확인하고 다시 시도해 주세요.', visible: true })
+      return
+    }
+    setLoginPrompt({ action })
+  }
+
+  function cancelLogin() {
+    clearPendingAction()
+    setLoginPrompt(null)
+  }
 
   function preferencesFor(source: OutfitList) {
     return source === 'today' ? store : store.pickerPreferences
@@ -244,14 +297,6 @@ export default function OutfitPanel({ uid, district, position, fallbackAttempt }
         visible: !saved,
       }
     })
-  }
-
-  function importSavedOutfits() {
-    void runSave(async () => {
-      const count = await importGuestData()
-      setImportResult(count ? `코디와 기록 ${count}개를 계정에 가져왔어요.` : '계정에 가져올 새 기록이 없어요.')
-      return { text: '', visible: false }
-    }, '기록 가져오기가 중단됐어요. 다시 시도하면 남은 항목을 가져옵니다.')
   }
 
   function updatePreferences(source: OutfitList, changes: Partial<OutfitStore['pickerPreferences']>) {
@@ -314,6 +359,14 @@ export default function OutfitPanel({ uid, district, position, fallbackAttempt }
 
   async function saveOutfit(draft: OutfitDraft) {
     if (!editor) return
+    if (!uid && editor.source !== 'record') {
+      requireLogin({ kind: 'save-draft', draft, source: editor.source, favorite: editor.favorite })
+      return
+    }
+    if (!canWrite) {
+      setStatus({ text: readError || '계정 저장소를 연결한 뒤 다시 저장해 주세요.', visible: true })
+      return
+    }
     const previousOutfit = editor.source === 'record' ? store.records[editor.date]
       : editor.editing ? store.outfits.find(({ id }) => id === editor.editing) : undefined
     if ((editor.source === 'record' || editor.editing) && !sameOutfitSnapshot(previousOutfit, editor.initial)) {
@@ -383,6 +436,11 @@ export default function OutfitPanel({ uid, district, position, fallbackAttempt }
   }
 
   async function addRecommendationFavorite(suggestion: RecommendedOutfit, source: OutfitList, tab: OutfitTab) {
+    if (!uid) {
+      requireLogin({ kind: 'favorite', suggestion })
+      return
+    }
+    if (!canWrite) return
     const { style, catalogPhoto } = suggestionDraft(tab, suggestion)
     const saved = store.outfits.find((outfit) => sameOutfitPieces(outfit.pieces, suggestion.pieces))
     if (saved) {
@@ -426,7 +484,7 @@ export default function OutfitPanel({ uid, district, position, fallbackAttempt }
   }
 
   function openCalendar(date: string) {
-    if (saving.current) return
+    if (!canWrite || saving.current) return
     setPickerTab(todayTab)
     setCalendarDate(date)
   }
@@ -437,12 +495,20 @@ export default function OutfitPanel({ uid, district, position, fallbackAttempt }
     if (date) requestAnimationFrame(() => document.getElementById(`${calendarId}-day-${date}`)?.focus({ preventScroll: true }))
   }
 
-  async function recordOutfit({ outfit, suggestion }: OutfitEntry) {
-    if (!calendarDate || store.records[calendarDate]) return
+  async function recordOutfit(date: string, { outfit, suggestion }: OutfitEntry, tab: OutfitTab) {
+    if (!uid) {
+      if (suggestion) requireLogin({ kind: 'record', date, suggestion })
+      return
+    }
+    if (!canWrite) return
+    if (store.records[date]) {
+      setStatus({ text: '이 날짜에 이미 기록이 있어요. 달력에서 기존 기록을 확인해 주세요.', visible: true })
+      return
+    }
     let saved = outfit
     let outfits = store.outfits
     if (!saved && suggestion) {
-      const draft = suggestionDraft(pickerTab, suggestion)
+      const draft = suggestionDraft(tab, suggestion)
       saved = outfits.find((candidate) => {
         if (candidate.style !== draft.style || candidate.photo || !sameOutfitPieces(candidate.pieces, draft.pieces)) return false
         const photo = matchingCatalogPhoto(candidate.pieces, candidate.catalogPhoto)
@@ -459,8 +525,8 @@ export default function OutfitPanel({ uid, district, position, fallbackAttempt }
       style: saved.style, pieces: saved.pieces,
       photo: saved.photo, catalogPhoto: saved.catalogPhoto, outfitId: saved.id,
     }
-    if (!await commit({ ...store, outfits, records: { ...store.records, [calendarDate]: structuredClone(snapshot) } }, '옷차림을 기록했어요.')) return
-    closeCalendar()
+    if (!await commit({ ...store, outfits, records: { ...store.records, [date]: structuredClone(snapshot) } }, '옷차림을 기록했어요.')) return
+    if (calendarDate === date) closeCalendar()
   }
 
   async function deleteRecord() {
@@ -493,8 +559,8 @@ export default function OutfitPanel({ uid, district, position, fallbackAttempt }
     return (
       <article key={suggestion ? `recommendation-${index}` : details.id} id={listId(source) + '-' + details.id} tabIndex={-1}
         aria-label={suggestion ? `${label}, ${pieceDescription}` : label} className="outfit-card">
-        {source === 'picker' && (
-          <button type="button" className="outfit-card-select" disabled={pending} aria-label={`${outfit?.title || pieceDescription} 코디 기록하기`} onClick={() => recordOutfit(entry)} />
+        {source === 'picker' && calendarDate && (
+          <button type="button" className="outfit-card-select" disabled={!canWrite || pending} aria-label={`${outfit?.title || pieceDescription} 코디 기록하기`} onClick={() => recordOutfit(calendarDate, entry, tab)} />
         )}
         <header className="outfit-card-heading">
           {outfit && <button type="button" className="outfit-icon-button outfit-remove" aria-label={`${label} 삭제`} onClick={() => deleteOutfit(outfit.id, source)}><X size={17} aria-hidden="true" /></button>}
@@ -525,6 +591,11 @@ export default function OutfitPanel({ uid, district, position, fallbackAttempt }
         </header>
         <OutfitPhoto pieces={details.pieces} title={outfit?.title} photo={outfit?.photo} catalogPhoto={outfit?.catalogPhoto} suggestion={suggestion} />
         <OutfitPieces pieces={details.pieces} />
+        {source === 'today' && suggestion && (
+          <button type="button" className="outfit-storage-action outfit-record-today" disabled={!ready || pending}
+            aria-label={`${pieceDescription} 추천 코디 오늘 기록하기`} aria-haspopup={!uid ? 'dialog' : undefined}
+            onClick={() => recordOutfit(readOutfitDate().dateTime, entry, tab)}>오늘 기록하기</button>
+        )}
         {source === 'picker' && <span className="outfit-card-select-label" aria-hidden="true">이 코디 기록하기</span>}
       </article>
     )
@@ -533,6 +604,16 @@ export default function OutfitPanel({ uid, district, position, fallbackAttempt }
   function renderList(source: OutfitList) {
     const prefix = listId(source)
     const [tab, setTab] = source === 'today' ? [todayTab, setTodayTab] : [pickerTab, setPickerTab]
+    if (!uid && tab === 'favorites') {
+      return (
+        <>
+          <OutfitTabs id={prefix} tab={tab} onChange={setTab} />
+          <section id={prefix + '-panel'} role="tabpanel" aria-labelledby={prefix + '-tab-' + tab}>
+            <OutfitLoginCard title="즐겨찾기" description="로그인하면 즐겨찾는 코디를 모아볼 수 있어요." onLogin={() => requireLogin()} />
+          </section>
+        </>
+      )
+    }
     const { gender, recommendations } = preferencesFor(source)
     const { recommendation, key, currentOutfits } = source === 'today' ? todayRecommendations : getListRecommendations(source, tab)
     const recommended = recommendations ? currentOutfits : []
@@ -581,12 +662,6 @@ export default function OutfitPanel({ uid, district, position, fallbackAttempt }
   return (
     <div className="outfit-view">
       <OutfitWeather district={district} current={weather.current} status={weather.status} tips={todayRecommendations.recommendation.tips} retry={weather.retry} />
-      {ready && (importCount > 0 || importResult) && (
-        <div className="outfit-storage-notice">
-          {importCount > 0 && <button type="button" className="outfit-storage-action" disabled={pending} onClick={importSavedOutfits}>이 브라우저 기록 가져오기</button>}
-          {importResult && <span role="status">{importResult}</span>}
-        </div>
-      )}
       {!ready && (
         <div className="outfit-storage-notice">
           <p role="status">{readError || '계정의 코디와 기록을 불러오는 중이에요.'}</p>
@@ -594,7 +669,13 @@ export default function OutfitPanel({ uid, district, position, fallbackAttempt }
         </div>
       )}
       {renderList('today')}
-      {ready && <OutfitCalendar id={calendarId} records={store.records} onOpen={openCalendar} />}
+      {!uid && todayTab !== 'favorites' && (
+        <OutfitLoginCard title="내 코디" description="로그인하면 저장한 코디를 다시 볼 수 있어요." onLogin={() => requireLogin()} />
+      )}
+      {!uid && (
+        <OutfitLoginCard title="옷차림 기록하기" description="로그인하면 날짜별로 입은 옷을 기록할 수 있어요." onLogin={() => requireLogin()} />
+      )}
+      {canWrite && <OutfitCalendar id={calendarId} records={store.records} onOpen={openCalendar} />}
       {undoDelete && (
         <div className="outfit-undo">
           <span role="status">{status.visible && !calendarDate && !editor ? status.text : '옷차림 기록을 삭제했어요.'}</span>
@@ -640,6 +721,7 @@ export default function OutfitPanel({ uid, district, position, fallbackAttempt }
           onClose={() => setEditor(null)}
         />
       )}
+      {loginPrompt && <LoginRequiredDialog action={loginPrompt.action} onCancel={cancelLogin} onLogin={onOutfitLogin} />}
     </div>
   )
 }
