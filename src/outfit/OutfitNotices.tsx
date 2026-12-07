@@ -3,6 +3,7 @@ import { AlertCircle, AlertTriangle, Check, Pencil, Star, Trash2 } from 'lucide-
 import type { OutfitStore } from './outfitStore'
 
 const icons = { check: Check, duplicate: Check, pencil: Pencil, star: Star, delete: Trash2, error: AlertCircle, conflict: AlertTriangle }
+const maxVisibleNotices = 3
 
 export type OutfitUndo = {
   apply: (store: OutfitStore) => OutfitStore | undefined
@@ -24,6 +25,8 @@ export type OutfitNotice = NoticeInput & { id: number; exiting?: boolean }
 
 export function useOutfitNotices() {
   const [notices, setNotices] = useState<OutfitNotice[]>([])
+  const visible = useRef<OutfitNotice[]>([])
+  const waiting = useRef<OutfitNotice[]>([])
   const nextId = useRef(0)
   const timers = useRef(new Map<number, number>())
   const mounted = useRef(true)
@@ -35,23 +38,55 @@ export function useOutfitNotices() {
       mounted.current = false
       active.forEach((timer) => window.clearTimeout(timer))
       active.clear()
+      visible.current = []
+      waiting.current = []
     }
   }, [])
 
-  function dismiss(id: number) {
+  function removeVisible(id: number) {
     window.clearTimeout(timers.current.get(id))
     timers.current.delete(id)
-    if (mounted.current) setNotices((current) => current.filter((notice) => notice.id !== id))
+    visible.current = visible.current.filter((notice) => notice.id !== id)
+  }
+
+  function dismiss(id: number) {
+    if (!mounted.current || !timers.current.has(id)) return
+    removeVisible(id)
+    const firstUndo = waiting.current.findIndex((notice) => notice.undo)
+    const [next] = waiting.current.splice(Math.max(0, firstUndo), 1)
+    if (next) showNotice(next)
+    else setNotices(visible.current)
+  }
+
+  function showNotice(notice: OutfitNotice) {
+    const { id, undo } = notice
+    visible.current = [notice, ...visible.current].sort((first, second) => second.id - first.id)
+    setNotices(visible.current)
+    timers.current.set(id, window.setTimeout(() => {
+      visible.current = visible.current.map((shown) => shown.id === id ? { ...shown, exiting: true } : shown)
+      setNotices(visible.current)
+      timers.current.set(id, window.setTimeout(() => dismiss(id), 450))
+    }, undo ? 3000 : 2000))
   }
 
   function addNotice(input: NoticeInput) {
     if (!mounted.current) return
-    const id = ++nextId.current
-    setNotices((current) => [{ ...input, id }, ...current])
-    timers.current.set(id, window.setTimeout(() => {
-      setNotices((current) => current.map((notice) => notice.id === id ? { ...notice, exiting: true } : notice))
-      timers.current.set(id, window.setTimeout(() => dismiss(id), 450))
-    }, input.undo ? 3000 : 2000))
+    if (!input.undo && [...visible.current, ...waiting.current].some((notice) =>
+      !notice.undo && notice.text === input.text && notice.detail === input.detail &&
+      (notice.icon ?? 'check') === (input.icon ?? 'check'),
+    )) return
+
+    const notice = { ...input, id: ++nextId.current }
+    if (visible.current.length >= maxVisibleNotices) {
+      const oldestFirst = [...visible.current].reverse()
+      const replaceable = oldestFirst.find((shown) => !shown.undo) ?? oldestFirst.find((shown) => shown.exiting)
+      if (!replaceable) {
+        waiting.current.push(notice)
+        return
+      }
+      removeVisible(replaceable.id)
+    }
+    showNotice(notice)
   }
 
   return { notices, addNotice, dismiss }

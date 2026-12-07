@@ -108,6 +108,7 @@ function JacketIcon() {
 
 const tabIcons = { daily: Shirt, work: BriefcaseBusiness, relaxed: HoodieIcon, date: Heart, formal: JacketIcon, sport: Footprints, favorites: Star }
 const tabs = [...Object.entries(outfitStyles), ['favorites', '즐겨찾기']] as [OutfitTab, string][]
+const todayRecordExistsNotice = { text: '오늘의 옷차림 기록이 이미 존재합니다.', icon: 'duplicate' } as const
 type EditorSession = { initial: OutfitDraft } & (
   | { source: OutfitList; editing?: string; favorite: boolean }
   | { source: 'record'; date: string }
@@ -237,6 +238,7 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
   const [calendarDate, setCalendarDate] = useState<string | null>(null)
   const calendarId = id + '-calendar'
   const record = calendarDate ? store.records[calendarDate] : undefined
+  const hasTodayRecord = Boolean(store.records[readOutfitDate().dateTime])
   const [status, setStatus] = useState({ text: '', visible: false })
   const [recordSelection, setRecordSelection] = useState<{ entry: OutfitEntry; tab: OutfitTab } | null>(null)
   const { notices, addNotice, dismiss } = useOutfitNotices()
@@ -560,6 +562,14 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
     if (date) requestAnimationFrame(() => document.getElementById(`${calendarId}-day-${date}`)?.focus({ preventScroll: true }))
   }
 
+  function requestTodayRecord(entry: OutfitEntry, tab: OutfitTab) {
+    if (store.records[readOutfitDate().dateTime]) {
+      addNotice(todayRecordExistsNotice)
+      return
+    }
+    setRecordSelection({ entry, tab })
+  }
+
   async function recordOutfit(date: string, { outfit, suggestion }: OutfitEntry, tab: OutfitTab, fromCalendar = false) {
     if (!uid) {
       if (suggestion) requireLogin({ kind: 'record', date, suggestion })
@@ -568,7 +578,7 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
     if (!canWrite) return
     const today = date === readOutfitDate().dateTime
     const duplicate = today
-      ? { text: '오늘의 옷차림 기록이 이미 존재합니다.', icon: 'duplicate' as const }
+      ? todayRecordExistsNotice
       : { text: '이 날짜의 옷차림 기록이 이미 존재합니다.', icon: 'check' as const }
     if (store.records[date]) {
       addNotice(duplicate)
@@ -653,8 +663,8 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
           <div className="outfit-card-actions">
             {source === 'today' && (
               <button type="button" className="outfit-icon-button outfit-record-check" disabled={!ready || pending}
-                aria-label={`${outfit?.title || pieceDescription || label} 오늘 기록하기`} aria-haspopup="dialog" title="오늘 기록하기"
-                onClick={() => setRecordSelection({ entry, tab })}><Check size={19} aria-hidden="true" /></button>
+                aria-label={`${outfit?.title || pieceDescription || label} 오늘 기록하기`} aria-haspopup={hasTodayRecord ? undefined : 'dialog'} title="오늘 기록하기"
+                onClick={() => requestTodayRecord(entry, tab)}><Check size={19} aria-hidden="true" /></button>
             )}
             {suggestion && (
               <button type="button" className="outfit-icon-button" disabled={!ready || pending} aria-label={`${pieceDescription} 추천 코디 불러오기`} aria-haspopup="dialog" title="코디를 불러와 수정하고 저장" onClick={() => startAdding(source, tab, suggestion)}><Pencil size={17} aria-hidden="true" /></button>
@@ -686,35 +696,40 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
   function renderList(source: OutfitList) {
     const prefix = listId(source)
     const [tab, setTab] = source === 'today' ? [todayTab, setTodayTab] : [pickerTab, setPickerTab]
+    const isFavorites = tab === 'favorites'
     const { gender, recommendations } = preferencesFor(source)
     const { recommendation, key, currentOutfits } = source === 'today' ? todayRecommendations : getListRecommendations(source, tab)
     const recommended = recommendations ? currentOutfits : []
-    const personal = store.outfits.filter((outfit) => tab === 'favorites'
+    const personal = store.outfits.filter((outfit) => isFavorites
       ? store.favorites.includes(outfit.id)
       : outfit.style === tab)
     const entries: OutfitEntry[] = [
       ...recommended.map((suggestion, index) => ({ suggestion, index })),
       ...personal.map((outfit) => ({ outfit })),
     ]
-    const showRecommendations = recommendations && tab !== 'favorites' && weather.status === 'ready'
+    const showRecommendations = recommendations && !isFavorites && weather.status === 'ready'
+    const recommendationReason = recommendation.reason || (!hasTemperature ? '추천에 필요한 날씨 정보가 부족해요.' : '')
 
     return (
       <>
         <OutfitTabs id={prefix} tab={tab} onChange={setTab} />
-        <div className="outfit-toolbar">
-          {source === 'today' && showRecommendations && (recommendation.reason || !hasTemperature) && (
-            <p>{recommendation.reason || '추천에 필요한 날씨 정보가 부족해요.'}</p>
+        <div className={isFavorites ? 'outfit-toolbar outfit-toolbar-favorites' : 'outfit-toolbar'}>
+          {isFavorites ? <p>마음에 드는 옷들을 모아서 한 곳에서 관리하세요.</p> : (
+            <>
+              {showRecommendations && recommendationReason && <p>{recommendationReason}</p>}
+              <div className="outfit-recommendation-controls">
+                <RecommendationToggle enabled={recommendations} cardsId={prefix + '-cards'} onToggle={() => toggleRecommendations(source, tab)} />
+                <div className="outfit-gender" role="group" aria-label="추천 코디 성별">
+                  {(['men', 'women'] as const).map((option) => (
+                    <button key={option} type="button" aria-pressed={gender === option} disabled={!recommendations}
+                      onClick={() => updatePreferences(source, { gender: option })}>
+                      {option === 'men' ? '남성' : '여성'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
           )}
-          <div className="outfit-recommendation-controls">
-            <RecommendationToggle enabled={recommendations} cardsId={prefix + '-cards'} onToggle={() => toggleRecommendations(source, tab)} />
-            <div className="outfit-gender" role="group" aria-label="추천 코디 성별">
-              {(['men', 'women'] as const).map((option) => (
-                <button key={option} type="button" aria-pressed={gender === option} onClick={() => updatePreferences(source, { gender: option })}>
-                  {option === 'men' ? '남성' : '여성'}
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
         <section id={prefix + '-panel'} role="tabpanel" aria-labelledby={prefix + '-tab-' + tab}>
           {showRecommendations && hasTemperature && !recommended.length && (

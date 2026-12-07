@@ -119,6 +119,9 @@
 }
 
 .outfit-gender button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); }
+.outfit-gender:has(button:disabled) { background: #f6f8fb; }
+.outfit-gender button:disabled { color: #687489; cursor: default; }
+.outfit-gender button:disabled[aria-pressed=true] { background: #e9edf3; color: #606d82; }
 .outfit-empty { margin: .3rem 0 .8rem; color: var(--muted); font-size: .88rem; }
 
 .outfit-tabs {
@@ -170,6 +173,7 @@
 }
 
 .outfit-toolbar p { color: var(--muted); font-size: .82rem; }
+.outfit-toolbar-favorites { min-height: 2.65rem; }
 .outfit-recommendation-controls {
   display: flex;
   flex-wrap: wrap;
