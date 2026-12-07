@@ -614,10 +614,65 @@
 .outfit-record-today { margin-block-start: .65rem; }
 .outfit-login-card { justify-content: space-between; }
 .outfit-login-card h2 { margin: 0 0 .2rem; font-size: 1rem; }
-.outfit-login-card p, .outfit-login-dialog p { margin: 0; color: var(--muted); }
-.outfit-login-dialog { max-width: 24rem; }
-.outfit-login-actions { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .5rem; margin-block: .9rem; }
-.outfit-login-actions .google-login { margin: 0; }
+.outfit-login-card p { margin: 0; color: var(--muted); }
+
+.outfit-dialog.outfit-login-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(30.625rem, calc(100% - 2.125rem));
+  max-height: calc(100dvh - 2.25rem);
+  margin: auto;
+  padding: 1.6875rem 2.125rem 2.0625rem;
+  border-color: #e2e8f0;
+  border-radius: 1.125rem;
+  background: #fff;
+  box-shadow: 0 1.375rem 3.875rem #14213b44, 0 .25rem .75rem #14213b14;
+}
+.outfit-login-dialog::backdrop { background: #16253f72; }
+.outfit-login-close {
+  position: absolute;
+  inset-block-start: .5rem;
+  inset-inline-end: .5rem;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: .5rem;
+  background: transparent;
+  color: #65748b;
+  cursor: pointer;
+}
+.outfit-login-close:hover { background: #f0f4fa; color: var(--ink); }
+.outfit-login-logo { display: block; width: 4.75rem; height: auto; margin: 0 auto 3.0625rem; }
+.outfit-login-dialog h2 { font-size: 1.75rem; line-height: 1.28; letter-spacing: -.05em; outline: none; }
+.outfit-login-dialog .login-description {
+  margin: .75rem 0 1.6875rem;
+  color: #47576e;
+  font-size: .9375rem;
+  line-height: 1.75;
+  text-wrap: wrap;
+}
+.outfit-login-dialog .outfit-login-button {
+  min-height: 3.5rem;
+  gap: .6875rem;
+  padding: .625rem 1rem;
+  border-color: #a7b4c7;
+  border-radius: .8125rem;
+  background: #fff;
+  font-size: 1.0625rem;
+}
+.outfit-login-dialog .outfit-login-button:hover { background: #f6f8fc; border-color: #8093af; }
+.outfit-login-dialog .login-notice { margin-block-start: .625rem; }
+
+@media (max-width: 37.5rem) {
+  .outfit-dialog.outfit-login-dialog { padding: 1.5rem 1.4375rem 1.6875rem; }
+  .outfit-login-logo { width: 4.3125rem; margin-bottom: 2.5625rem; }
+  .outfit-login-dialog h2 { font-size: 1.625rem; }
+  .outfit-login-dialog .login-description { margin-bottom: 1.4375rem; font-size: .8125rem; }
+  .outfit-login-dialog .outfit-login-button { font-size: 1rem; }
+}
 .outfit-undo {
   position: fixed;
   z-index: 10;

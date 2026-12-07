@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { signOut } from 'firebase/auth'
 import { UserRound, X } from 'lucide-react'
 import googleMark from './assets/google-mark.webp'
-import { loginErrorMessage, signInWithGoogle } from './auth'
+import { loginDescription, loginErrorMessage, signInWithGoogle } from './auth'
 import { auth } from './firebase'
 import type { User } from 'firebase/auth'
 
@@ -115,7 +115,9 @@ export default function LoginMenu({ user }: { user: User | null | undefined }) {
               )}
             </div>
           ) : (
-            <p className="login-description">간편하게 로그인하여 내 옷차림을 기록해보세요!</p>
+            <p className="login-description">
+              {loginDescription.map((line) => <span key={line}>{line}</span>)}
+            </p>
           )}
         </div>
         <button className="google-login" type="button" onClick={handleAccountAction}

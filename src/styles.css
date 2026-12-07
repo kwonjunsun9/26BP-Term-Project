@@ -174,7 +174,8 @@ a, button, select {
   overflow: auto;
 }
 .login-panel-content[data-signed-in] { align-content: start; padding-block: .5rem 0; }
-.login-description { text-align: center; text-wrap: balance; }
+.login-description { text-align: start; text-wrap: balance; }
+.login-description span { display: block; word-break: keep-all; }
 .account-identity { display: flex; align-items: center; gap: .5rem; }
 .account-avatar {
   display: grid;

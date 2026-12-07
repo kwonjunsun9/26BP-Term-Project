@@ -2,6 +2,11 @@ import { FirebaseError } from 'firebase/app'
 import { GoogleAuthProvider, signInWithPopup } from 'firebase/auth'
 import { auth } from './firebase'
 
+export const loginDescription = [
+  '내 코디를 저장하고 날짜별로 기록해 보세요.',
+  'Google 계정으로 간편하게 로그인할 수 있어요.',
+]
+
 export async function signInWithGoogle() {
   if (!auth) throw new FirebaseError('auth/not-configured', 'Firebase login is not configured')
   const provider = new GoogleAuthProvider()

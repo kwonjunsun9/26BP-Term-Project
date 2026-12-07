@@ -6,6 +6,7 @@ import type { WeatherPosition } from '../weather'
 import LoginRequiredDialog from './LoginRequiredDialog'
 import OutfitCarousel from './OutfitCarousel'
 import OutfitCalendar, { OutfitRecordHeading, outfitRecordDateLabel } from './OutfitCalendar'
+import type { OutfitCalendarSelection } from './OutfitCalendar'
 import { OutfitPhoto, OutfitPieces, RecommendationIcon, catalogPhotoStyle } from './OutfitCardContent'
 import { readOutfitDate } from './OutfitDate'
 import OutfitEditor from './OutfitEditor'
@@ -203,6 +204,7 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
   const [replacements, setReplacements] = useState<Record<OutfitList, ReplacementsByTab>>({ today: {}, picker: {} })
   const [editor, setEditor] = useState<EditorSession | null>(null)
   const [calendarDate, setCalendarDate] = useState<string | null>(null)
+  const [resumedCalendar, setResumedCalendar] = useState<OutfitCalendarSelection>()
   const calendarId = id + '-calendar'
   const record = calendarDate ? store.records[calendarDate] : undefined
   const [status, setStatus] = useState({ text: '', visible: false })
@@ -230,6 +232,9 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
     }
     if (action.kind === 'save-draft') {
       setEditor({ source: action.source, initial: action.draft, favorite: action.favorite ?? false, editing: action.editing })
+    } else if (action.kind === 'open-calendar') {
+      setResumedCalendar({ date: action.date, view: action.view })
+      openCalendar(action, action.tab)
     } else if (action.kind === 'record') {
       void recordOutfit(action.date, { suggestion: action.suggestion }, action.suggestion.styles[0])
     } else {
@@ -351,11 +356,13 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
 
   function startAdding(source: OutfitList, tab: OutfitTab, suggestion?: RecommendedOutfit) {
     if (!ready || saving.current) return
-    setEditor({
-      source,
-      initial: suggestionDraft(tab, suggestion),
-      favorite: source === 'today' && tab === 'favorites',
-    })
+    const initial = suggestionDraft(tab, suggestion)
+    const favorite = source === 'today' && tab === 'favorites'
+    if (!uid && !suggestion) {
+      requireLogin({ kind: 'save-draft', source, draft: initial, favorite })
+      return
+    }
+    setEditor({ source, initial, favorite })
   }
 
   async function saveOutfit(draft: OutfitDraft) {
@@ -484,16 +491,25 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
     if (tab === 'favorites' && saved) focusOutfit('add', source)
   }
 
-  function openCalendar(date: string) {
-    if (!canWrite || saving.current) return
-    setPickerTab(todayTab)
-    setCalendarDate(date)
+  function openCalendar(selection: OutfitCalendarSelection, tab = todayTab) {
+    if (saving.current) return
+    if (!uid) {
+      requireLogin({ kind: 'open-calendar', ...selection, tab })
+      return
+    }
+    if (!canWrite) return
+    setPickerTab(tab)
+    setCalendarDate(selection.date)
   }
 
   function closeCalendar() {
     const date = calendarDate
     setCalendarDate(null)
-    if (date) requestAnimationFrame(() => document.getElementById(`${calendarId}-day-${date}`)?.focus({ preventScroll: true }))
+    if (date) requestAnimationFrame(() => {
+      const trigger = document.getElementById(`${calendarId}-day-${date}`)
+      trigger?.focus({ preventScroll: true })
+      if (date === resumedCalendar?.date) trigger?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    })
   }
 
   async function recordOutfit(date: string, { outfit, suggestion }: OutfitEntry, tab: OutfitTab) {
@@ -673,10 +689,10 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
       {!uid && todayTab !== 'favorites' && (
         <OutfitLoginCard title="내 코디" description="로그인하면 저장한 코디를 다시 볼 수 있어요." onLogin={() => requireLogin()} />
       )}
-      {!uid && (
-        <OutfitLoginCard title="옷차림 기록하기" description="로그인하면 날짜별로 입은 옷을 기록할 수 있어요." onLogin={() => requireLogin()} />
+      {(!uid || canWrite) && (
+        <OutfitCalendar key={resumedCalendar?.date} id={calendarId} records={store.records}
+          initialSelection={resumedCalendar} onOpen={openCalendar} />
       )}
-      {canWrite && <OutfitCalendar id={calendarId} records={store.records} onOpen={openCalendar} />}
       {undoDelete && (
         <div className="outfit-undo">
           <span role="status">{status.visible && !calendarDate && !editor ? status.text : '옷차림 기록을 삭제했어요.'}</span>
