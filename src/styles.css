@@ -176,6 +176,7 @@ a, button, select {
 .login-panel-content[data-signed-in] { align-content: start; padding-block: .5rem 0; }
 .login-description { text-align: start; text-wrap: balance; }
 .login-description span { display: block; word-break: keep-all; }
+.login-notice { text-align: center; }
 .account-identity { display: flex; align-items: center; gap: .5rem; }
 .account-avatar {
   display: grid;

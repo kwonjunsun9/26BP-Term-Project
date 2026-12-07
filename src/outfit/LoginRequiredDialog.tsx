@@ -14,7 +14,7 @@ export default function LoginRequiredDialog({ action, onCancel, onLogin }: {
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
-  const [busy, setBusy] = useState(false)
+  const loginAttempt = useRef(0)
   const [notice, setNotice] = useState('')
 
   useLayoutEffect(() => {
@@ -25,29 +25,36 @@ export default function LoginRequiredDialog({ action, onCancel, onLogin }: {
     }
   }, [])
 
+  function dismiss() {
+    loginAttempt.current += 1
+    dialog.current?.close()
+  }
+
   async function login() {
-    if (busy) return
     if (action && notice && !savePendingAction(action)) {
-      setNotice('브라우저에 작업을 임시 저장하지 못했어요. 저장 공간을 확인하고 다시 시도해 주세요.')
+      setNotice('임시 저장에 실패했어요.')
       return
     }
-    setBusy(true)
+    const attempt = ++loginAttempt.current
     setNotice('')
     try {
       const user = await signInWithGoogle()
-      if (action) onLogin(user.uid)
+      if (attempt === loginAttempt.current && action) onLogin(user.uid)
     } catch (error) {
+      if (attempt !== loginAttempt.current || !dialog.current?.open) return
       clearPendingAction()
       setNotice(loginErrorMessage(error))
-      setBusy(false)
     }
   }
 
   return (
     <dialog ref={dialog} className="outfit-dialog outfit-login-dialog" aria-labelledby={id} aria-describedby={id + '-description'}
-      onCancel={(event) => { if (busy) event.preventDefault() }}
+      onCancel={(event) => {
+        event.preventDefault()
+        dismiss()
+      }}
       onClose={(event) => { if (event.target === event.currentTarget) onCancel() }}>
-      <button className="outfit-login-close" type="button" disabled={busy} aria-label="로그인 창 닫기" onClick={() => dialog.current?.close()}>
+      <button className="outfit-login-close" type="button" aria-label="로그인 창 닫기" onClick={dismiss}>
         <X size={20} aria-hidden="true" />
       </button>
       <img className="outfit-login-logo" src={wonWordmark} width={696} height={258} alt="WON" />
@@ -55,8 +62,8 @@ export default function LoginRequiredDialog({ action, onCancel, onLogin }: {
       <p className="login-description" id={id + '-description'}>
         {loginDescription.map((line) => <span key={line}>{line}</span>)}
       </p>
-      <button className="google-login outfit-login-button" type="button" disabled={busy} aria-busy={busy} onClick={login}>
-        <img src={googleMark} width={20} height={20} alt="" />{busy ? '로그인 중…' : 'Google 로그인'}
+      <button className="google-login outfit-login-button" type="button" onClick={login}>
+        <img src={googleMark} width={20} height={20} alt="" />Google 로그인
       </button>
       {notice && <p className="login-notice" role="status">{notice}</p>}
     </dialog>

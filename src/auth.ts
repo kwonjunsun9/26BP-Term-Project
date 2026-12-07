@@ -18,19 +18,19 @@ export async function signInWithGoogle() {
 export function loginErrorMessage(error: unknown) {
   switch (error instanceof FirebaseError ? error.code : '') {
     case 'auth/not-configured':
-      return 'Firebase 로그인 설정이 필요해요.'
+      return '로그인 설정이 필요해요.'
     case 'auth/popup-closed-by-user':
     case 'auth/cancelled-popup-request':
-      return '로그인 창이 닫혔어요. 다시 시도해 주세요.'
+      return '로그인 창이 닫혔어요.'
     case 'auth/popup-blocked':
-      return '로그인 창이 차단됐어요. 브라우저에서 팝업을 허용하고 다시 시도해 주세요.'
+      return '팝업 차단을 해제해 주세요.'
     case 'auth/network-request-failed':
-      return '로그인에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.'
+      return '인터넷 연결을 확인해 주세요.'
     case 'auth/unauthorized-domain':
-      return '이 주소에서 Google 로그인이 허용되지 않았어요.'
+      return '로그인이 제한된 주소예요.'
     case 'auth/operation-not-allowed':
-      return 'Firebase에서 Google 로그인이 활성화되지 않았어요.'
+      return 'Google 로그인이 꺼져 있어요.'
     default:
-      return 'Google 로그인에 실패했어요. 다시 시도해 주세요.'
+      return '로그인에 실패했어요.'
   }
 }

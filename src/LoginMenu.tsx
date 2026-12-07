@@ -8,17 +8,19 @@ import type { User } from 'firebase/auth'
 
 export default function LoginMenu({ user }: { user: User | null | undefined }) {
   const [mode, setMode] = useState<'hover' | 'click' | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
   const [notice, setNotice] = useState('')
   const [failedPhoto, setFailedPhoto] = useState<string>()
   const menu = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLElement>(null)
+  const loginAttempt = useRef(0)
   const panelId = useId()
   const displayName = user?.displayName?.trim()
   const photoURL = user?.photoURL
 
   const close = useCallback((restoreFocus = false) => {
+    loginAttempt.current += 1
     setMode(null)
     setNotice('')
     if (restoreFocus) trigger.current?.focus({ preventScroll: true })
@@ -48,16 +50,22 @@ export default function LoginMenu({ user }: { user: User | null | undefined }) {
   }, [close, mode])
 
   async function handleAccountAction() {
-    if (busy || user === undefined) return
-    setBusy(true)
+    if (signingOut || user === undefined) return
+    const attempt = ++loginAttempt.current
     setNotice('')
     try {
-      if (user && auth) await signOut(auth)
-      else await signInWithGoogle()
+      if (user && auth) {
+        setSigningOut(true)
+        await signOut(auth)
+      } else {
+        setMode('click')
+        await signInWithGoogle()
+      }
     } catch (error) {
-      setNotice(user ? '로그아웃하지 못했어요. 다시 시도해 주세요.' : loginErrorMessage(error))
+      if (user) setNotice('로그아웃하지 못했어요. 다시 시도해 주세요.')
+      else if (attempt === loginAttempt.current) setNotice(loginErrorMessage(error))
     } finally {
-      setBusy(false)
+      if (user && auth) setSigningOut(false)
     }
   }
 
@@ -121,7 +129,7 @@ export default function LoginMenu({ user }: { user: User | null | undefined }) {
           )}
         </div>
         <button className="google-login" type="button" onClick={handleAccountAction}
-          disabled={busy || user === undefined} aria-busy={busy}>
+          disabled={signingOut || user === undefined} aria-busy={signingOut}>
           {!user && <img src={googleMark} width={17} height={17} alt="" />}
           {user ? '로그아웃' : 'Google 로그인'}
         </button>
