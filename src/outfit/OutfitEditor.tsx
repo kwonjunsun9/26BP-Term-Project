@@ -8,6 +8,8 @@ import { outfitStyles, pieceKinds, pieceLabels } from './recommendation'
 import type { OutfitStyle, PieceKind, Pieces } from './recommendation'
 import { findCatalogPhoto, matchingCatalogPhoto } from './outfitStore'
 import type { PersonalOutfit } from './outfitStore'
+import { outfitTitleLimit, validateOutfitDraft } from './outfitValidation'
+import type { OutfitValidationError } from './outfitValidation'
 
 export type OutfitDraft = Omit<PersonalOutfit, 'id' | 'recommendationId'>
 
@@ -59,11 +61,13 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, pe
     shoeName: initial.catalogPhoto.shoeName ?? initial.pieces.shoes?.[0].trim() ?? '',
   })
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [photoError, setPhotoError] = useState('')
+  const [draftError, setDraftError] = useState<OutfitValidationError>()
   const [colorFor, setColorFor] = useState<PieceKind | null>(null)
   const catalogEntry = findCatalogPhoto(catalogPhoto)
   const preview = matchingCatalogPhoto(pieces, catalogPhoto) && catalogPhotoPreview
   const hasPhoto = Boolean(photo || preview)
+  const photoMessage = draftError?.field === 'photo' ? draftError.message : photoError
 
   useEffect(() => {
     const element = dialog.current
@@ -74,7 +78,20 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, pe
     return () => { photoRequest.current += 1 }
   }, [])
 
+  function clearDraftError(field: OutfitValidationError['field']) {
+    if (draftError?.field === field) setDraftError(undefined)
+  }
+
+  function errorId(field: OutfitValidationError['field']) {
+    return draftError?.field === field || (field === 'photo' && photoError) ? `${id}-${field}-error` : undefined
+  }
+
+  function renderDraftError(field: OutfitValidationError['field']) {
+    return draftError?.field === field && <span id={errorId(field)} className="outfit-error" role="alert">{draftError.message}</span>
+  }
+
   function updatePiece(kind: PieceKind, value: string, color: string) {
+    clearDraftError('pieces')
     setPieces((previous) => ({ ...previous, [kind]: [value, color] }))
   }
 
@@ -92,10 +109,11 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, pe
 
   async function choosePhoto(file: File) {
     const request = ++photoRequest.current
-    setError('')
+    setPhotoError('')
+    clearDraftError('photo')
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 1_500_000) {
       setBusy(false)
-      setError('1.5MB 이하의 JPG, PNG, WebP 사진을 선택해 주세요.')
+      setPhotoError('1.5MB 이하의 JPG, PNG, WebP 사진을 선택해 주세요.')
       return
     }
     setBusy(true)
@@ -106,7 +124,7 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, pe
         setCatalogPhoto(undefined)
       }
     } catch {
-      if (request === photoRequest.current) setError('사진을 읽을 수 없어요. 다시 선택해 주세요.')
+      if (request === photoRequest.current) setPhotoError('사진을 읽을 수 없어요. 다시 선택해 주세요.')
     } finally {
       if (request === photoRequest.current) setBusy(false)
     }
@@ -130,23 +148,37 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, pe
           const [name = '', color = ''] = pieces[kind] ?? []
           if (name.trim() && !hiddenKinds.includes(kind)) chosen[kind] = [name.trim(), color]
         }
-        if (!Object.keys(chosen).length) {
-          setError('의상은 한 가지 이상 골라 주세요.')
+        const draft = { title: title.trim(), style, pieces: chosen, photo, catalogPhoto }
+        const validation = validateOutfitDraft(draft)
+        if (!validation.ok) {
+          setDraftError(validation)
           return
         }
-        save({ title: title.trim(), style, pieces: chosen, photo, catalogPhoto })
+        setDraftError(undefined)
+        save(draft)
       }}>
         <label className="outfit-field">
           스타일
-          <select ref={styleSelect} value={style} onChange={(event) => setStyle(event.target.value as OutfitStyle)}>
+          <select ref={styleSelect} value={style} aria-describedby={errorId('style')} aria-invalid={draftError?.field === 'style' || undefined}
+            onChange={(event) => {
+              setStyle(event.target.value as OutfitStyle)
+              clearDraftError('style')
+            }}>
             {Object.entries(outfitStyles).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
+          {renderDraftError('style')}
         </label>
         <label className="outfit-field">
           코디 이름 (선택)
-          <input maxLength={8} value={title} placeholder="예) 주말 산책" onChange={(event) => setTitle(event.target.value)} />
+          <input maxLength={outfitTitleLimit} value={title} placeholder="예) 주말 산책" aria-describedby={errorId('title')}
+            aria-invalid={draftError?.field === 'title' || undefined}
+            onChange={(event) => {
+              setTitle(event.target.value)
+              clearDraftError('title')
+            }} />
+          {renderDraftError('title')}
         </label>
-        <fieldset className="outfit-piece-fields">
+        <fieldset className="outfit-piece-fields" aria-describedby={errorId('pieces')}>
           <legend>의상 구성</legend>
           {pieceKinds.filter((kind) => !hiddenKinds.includes(kind)).map((kind) => {
             const label = pieceLabels[kind]
@@ -208,6 +240,7 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, pe
               ))}
             </div>
           )}
+          {renderDraftError('pieces')}
         </fieldset>
         <div className="outfit-photo-field">
           <input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(event) => {
@@ -215,7 +248,7 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, pe
             event.target.value = ''
             if (file) void choosePhoto(file)
           }} />
-          <button type="button" className="outfit-upload" ref={photoButton} onClick={() => fileInput.current?.click()}>
+          <button type="button" className="outfit-upload" ref={photoButton} aria-describedby={errorId('photo')} onClick={() => fileInput.current?.click()}>
             {photo ? <img src={photo} alt="" />
               : preview ? <span className="outfit-upload-preview outfit-photo-sheet" style={preview} aria-hidden="true" />
                 : <span className="outfit-plus"><Plus size={20} aria-hidden="true" /></span>}
@@ -226,10 +259,13 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, pe
             setBusy(false)
             setPhoto('')
             setCatalogPhoto(undefined)
+            setPhotoError('')
+            clearDraftError('photo')
             photoButton.current?.focus()
           }}><X size={16} aria-hidden="true" /></button>}
         </div>
-        {(error || saveError) && <p className="outfit-error" role="alert">{error || saveError}</p>}
+        {photoMessage && <p id={errorId('photo')} className="outfit-error" role="alert">{photoMessage}</p>}
+        {saveError && <p className="outfit-error" role="alert">{saveError}</p>}
         <button type="submit" className="outfit-primary" disabled={busy || pending}>{pending ? '저장 중…' : editing ? '수정하기' : '코디 추가'}</button>
       </form>
       {colorFor && (

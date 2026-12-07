@@ -5,12 +5,62 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
 
+    function validPiece(piece) {
+      return piece is list && piece.size() == 2
+        && piece[0] is string && piece[0].size() >= 1 && piece[0].size() <= 20
+        && piece[1] is string && piece[1].size() <= 32;
+    }
+
+    function validPieces(pieces) {
+      return pieces is map && pieces.size() > 0
+        && pieces.keys().hasOnly(['outer', 'top', 'bottom', 'shoes'])
+        && (!('outer' in pieces) || validPiece(pieces.outer))
+        && (!('top' in pieces) || validPiece(pieces.top))
+        && (!('bottom' in pieces) || validPiece(pieces.bottom))
+        && (!('shoes' in pieces) || validPiece(pieces.shoes));
+    }
+
+    function validCatalogPhoto(photo) {
+      return photo is map && photo.keys().hasOnly(['sheet', 'slot', 'shoeName'])
+        && photo.sheet is string && photo.slot is number
+        && (!('shoeName' in photo) || photo.shoeName is string);
+    }
+
+    function validOutfitBody(data) {
+      return data.title is string && data.title.size() <= 8
+        && data.style in ['daily', 'work', 'relaxed', 'date', 'formal', 'sport']
+        && validPieces(data.pieces)
+        && data.photo is string && data.photo.size() <= 700000
+        && (!('catalogPhoto' in data) || validCatalogPhoto(data.catalogPhoto))
+        && (!('showDefaultTitle' in data) || data.showDefaultTitle is bool);
+    }
+
+    function validOutfit(data) {
+      return data.keys().hasOnly(['title', 'showDefaultTitle', 'style', 'pieces', 'photo',
+        'catalogPhoto', 'recommendationId', 'favorite', 'createdAt'])
+        && validOutfitBody(data)
+        && (!('recommendationId' in data) || data.recommendationId is string)
+        && data.favorite is bool && data.createdAt is number;
+    }
+
+    function validRecord(data) {
+      return data.keys().hasOnly(['title', 'showDefaultTitle', 'style', 'pieces', 'photo',
+        'catalogPhoto', 'suggested', 'outfitId'])
+        && validOutfitBody(data)
+        && (!('suggested' in data) || data.suggested is bool)
+        && (!('outfitId' in data) || data.outfitId is string);
+    }
+
     match /users/{uid}/records/{date} {
-      allow read, write: if isOwner(uid);
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && validRecord(request.resource.data);
     }
 
     match /users/{uid}/outfits/{outfitId} {
-      allow read, write: if isOwner(uid);
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validOutfit(request.resource.data);
     }
   }
 }

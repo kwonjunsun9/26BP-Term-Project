@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { FirebaseError } from 'firebase/app'
 import { BriefcaseBusiness, Footprints, Heart, Info, Pencil, Plus, RefreshCw, Shirt, Star, X } from 'lucide-react'
 import type { WeatherPosition } from '../weather'
 import LoginRequiredDialog from './LoginRequiredDialog'
@@ -278,10 +279,10 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
       setStatus(await action())
       return true
     } catch (error) {
-      setStatus({
-        text: error instanceof OutfitConflict ? '다른 화면에서 내용이 바뀌었어요. 최신 내용을 확인하고 다시 시도해 주세요.' : failure,
-        visible: true,
-      })
+      let text = failure
+      if (error instanceof OutfitConflict) text = '다른 화면에서 내용이 바뀌었어요. 최신 내용을 확인하고 다시 시도해 주세요.'
+      else if (error instanceof FirebaseError && error.code === 'permission-denied') text = '저장할 수 없는 값이 있어요. 입력을 확인해 주세요.'
+      setStatus({ text, visible: true })
       return false
     } finally {
       saving.current = false
