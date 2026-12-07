@@ -6,7 +6,6 @@ import type { WeatherPosition } from '../weather'
 import LoginRequiredDialog from './LoginRequiredDialog'
 import OutfitCarousel from './OutfitCarousel'
 import OutfitCalendar, { OutfitRecordHeading, outfitRecordDateLabel } from './OutfitCalendar'
-import type { OutfitCalendarSelection } from './OutfitCalendar'
 import { OutfitPhoto, OutfitPieces, RecommendationIcon, catalogPhotoStyle } from './OutfitCardContent'
 import { readOutfitDate } from './OutfitDate'
 import OutfitEditor from './OutfitEditor'
@@ -176,18 +175,6 @@ function CalendarDialog({ date, detail, pending, onClose, children }: {
   )
 }
 
-function OutfitLoginCard({ title, description, onLogin }: { title: string; description: string; onLogin: () => void }) {
-  return (
-    <section className="outfit-storage-notice outfit-login-card" aria-label={title}>
-      <div>
-        <h2>{title}</h2>
-        <p>{description}</p>
-      </div>
-      <button type="button" className="outfit-storage-action" aria-haspopup="dialog" onClick={onLogin}>Google 로그인</button>
-    </section>
-  )
-}
-
 export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, district, position, fallbackAttempt }: {
   uid?: string
   resumeAfterLogin: boolean
@@ -204,7 +191,6 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
   const [replacements, setReplacements] = useState<Record<OutfitList, ReplacementsByTab>>({ today: {}, picker: {} })
   const [editor, setEditor] = useState<EditorSession | null>(null)
   const [calendarDate, setCalendarDate] = useState<string | null>(null)
-  const [resumedCalendar, setResumedCalendar] = useState<OutfitCalendarSelection>()
   const calendarId = id + '-calendar'
   const record = calendarDate ? store.records[calendarDate] : undefined
   const [status, setStatus] = useState({ text: '', visible: false })
@@ -232,9 +218,6 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
     }
     if (action.kind === 'save-draft') {
       setEditor({ source: action.source, initial: action.draft, favorite: action.favorite ?? false, editing: action.editing })
-    } else if (action.kind === 'open-calendar') {
-      setResumedCalendar({ date: action.date, view: action.view })
-      openCalendar(action, action.tab)
     } else if (action.kind === 'record') {
       void recordOutfit(action.date, { suggestion: action.suggestion }, action.suggestion.styles[0])
     } else {
@@ -356,13 +339,11 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
 
   function startAdding(source: OutfitList, tab: OutfitTab, suggestion?: RecommendedOutfit) {
     if (!ready || saving.current) return
-    const initial = suggestionDraft(tab, suggestion)
-    const favorite = source === 'today' && tab === 'favorites'
     if (!uid && !suggestion) {
-      requireLogin({ kind: 'save-draft', source, draft: initial, favorite })
+      requireLogin()
       return
     }
-    setEditor({ source, initial, favorite })
+    setEditor({ source, initial: suggestionDraft(tab, suggestion), favorite: source === 'today' && tab === 'favorites' })
   }
 
   async function saveOutfit(draft: OutfitDraft) {
@@ -491,25 +472,21 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
     if (tab === 'favorites' && saved) focusOutfit('add', source)
   }
 
-  function openCalendar(selection: OutfitCalendarSelection, tab = todayTab) {
+  function openCalendar(date: string) {
     if (saving.current) return
     if (!uid) {
-      requireLogin({ kind: 'open-calendar', ...selection, tab })
+      requireLogin()
       return
     }
     if (!canWrite) return
-    setPickerTab(tab)
-    setCalendarDate(selection.date)
+    setPickerTab(todayTab)
+    setCalendarDate(date)
   }
 
   function closeCalendar() {
     const date = calendarDate
     setCalendarDate(null)
-    if (date) requestAnimationFrame(() => {
-      const trigger = document.getElementById(`${calendarId}-day-${date}`)
-      trigger?.focus({ preventScroll: true })
-      if (date === resumedCalendar?.date) trigger?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-    })
+    if (date) requestAnimationFrame(() => document.getElementById(`${calendarId}-day-${date}`)?.focus({ preventScroll: true }))
   }
 
   async function recordOutfit(date: string, { outfit, suggestion }: OutfitEntry, tab: OutfitTab) {
@@ -621,16 +598,6 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
   function renderList(source: OutfitList) {
     const prefix = listId(source)
     const [tab, setTab] = source === 'today' ? [todayTab, setTodayTab] : [pickerTab, setPickerTab]
-    if (!uid && tab === 'favorites') {
-      return (
-        <>
-          <OutfitTabs id={prefix} tab={tab} onChange={setTab} />
-          <section id={prefix + '-panel'} role="tabpanel" aria-labelledby={prefix + '-tab-' + tab}>
-            <OutfitLoginCard title="즐겨찾기" description="로그인하면 즐겨찾는 코디를 모아볼 수 있어요." onLogin={() => requireLogin()} />
-          </section>
-        </>
-      )
-    }
     const { gender, recommendations } = preferencesFor(source)
     const { recommendation, key, currentOutfits } = source === 'today' ? todayRecommendations : getListRecommendations(source, tab)
     const recommended = recommendations ? currentOutfits : []
@@ -686,13 +653,7 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
         </div>
       )}
       {renderList('today')}
-      {!uid && todayTab !== 'favorites' && (
-        <OutfitLoginCard title="내 코디" description="로그인하면 저장한 코디를 다시 볼 수 있어요." onLogin={() => requireLogin()} />
-      )}
-      {(!uid || canWrite) && (
-        <OutfitCalendar key={resumedCalendar?.date} id={calendarId} records={store.records}
-          initialSelection={resumedCalendar} onOpen={openCalendar} />
-      )}
+      {(!uid || canWrite) && <OutfitCalendar id={calendarId} records={store.records} onOpen={openCalendar} />}
       {undoDelete && (
         <div className="outfit-undo">
           <span role="status">{status.visible && !calendarDate && !editor ? status.text : '옷차림 기록을 삭제했어요.'}</span>

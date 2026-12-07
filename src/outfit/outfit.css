@@ -612,9 +612,6 @@
 }
 .outfit-storage-action:disabled { opacity: .6; cursor: default; }
 .outfit-record-today { margin-block-start: .65rem; }
-.outfit-login-card { justify-content: space-between; }
-.outfit-login-card h2 { margin: 0 0 .2rem; font-size: 1rem; }
-.outfit-login-card p { margin: 0; color: var(--muted); }
 
 .outfit-dialog.outfit-login-dialog {
   position: fixed;

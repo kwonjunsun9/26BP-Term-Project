@@ -77,13 +77,10 @@ function CalendarHoliday({ id, name, day }: { id: string; name: string; day: num
   )
 }
 
-export type OutfitCalendarSelection = { date: string; view: 'month' | 'week' }
-
-export default function OutfitCalendar({ id, records, initialSelection, onOpen }: {
+export default function OutfitCalendar({ id, records, onOpen }: {
   id: string
   records: OutfitStore['records']
-  initialSelection?: OutfitCalendarSelection
-  onOpen: (selection: OutfitCalendarSelection) => void
+  onOpen: (date: string) => void
 }) {
   const columnsId = useId()
   const panel = useRef<HTMLDivElement>(null)
@@ -91,8 +88,8 @@ export default function OutfitCalendar({ id, records, initialSelection, onOpen }
   const jumpTrigger = useRef<HTMLButtonElement>(null)
   const jump = useRef<HTMLDivElement>(null)
   const { dateTime: today } = useOutfitDate()
-  const [focus, setFocus] = useState(() => calendarDate(initialSelection?.date ?? today))
-  const [view, setView] = useState<OutfitCalendarSelection['view']>(initialSelection?.view ?? 'month')
+  const [focus, setFocus] = useState(() => calendarDate(today))
+  const [view, setView] = useState<'month' | 'week'>('month')
   const [jumpMonth, setJumpMonth] = useState(() => firstOfMonth(focus))
   const [jumpOpen, setJumpOpen] = useState(false)
   const [jumpHighlight, setJumpHighlight] = useState<{ date: string; phase: 'shown' | 'fading' }>()
@@ -195,12 +192,12 @@ export default function OutfitCalendar({ id, records, initialSelection, onOpen }
             {view === 'week' && <OutfitPieces pieces={record.pieces} />}
             <button id={`${id}-day-${key}`} type="button" className="outfit-card-select"
               aria-label={`${name} 옷차림 기록 보기`} aria-describedby={holidayId} title={holiday}
-              aria-haspopup="dialog" onClick={() => onOpen({ date: key, view })} />
+              aria-haspopup="dialog" onClick={() => onOpen(key)} />
           </article>
         ) : (
           <button id={`${id}-day-${key}`} type="button" className="outfit-calendar-add"
             aria-label={`${name} 코디 추가`} aria-describedby={holidayId} title={holiday}
-            aria-haspopup="dialog" onClick={() => onOpen({ date: key, view })}>
+            aria-haspopup="dialog" onClick={() => onOpen(key)}>
             <span className="outfit-calendar-plus"><Plus size={17} aria-hidden="true" /></span>
           </button>
         )}

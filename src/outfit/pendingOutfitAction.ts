@@ -1,12 +1,10 @@
-import type { OutfitCalendarSelection } from './OutfitCalendar'
 import type { OutfitDraft } from './OutfitEditor'
 import type { OutfitList } from './outfitStore'
 import { outfitStyles, pieceLabels } from './recommendation.ts'
-import type { OutfitTab, RecommendedOutfit } from './recommendation'
+import type { RecommendedOutfit } from './recommendation'
 
 export type PendingOutfitAction =
   | { kind: 'save-draft'; draft: OutfitDraft; source: OutfitList; editing?: string; favorite?: boolean }
-  | ({ kind: 'open-calendar'; tab: OutfitTab } & OutfitCalendarSelection)
   | { kind: 'record'; date: string; suggestion: RecommendedOutfit }
   | { kind: 'favorite'; suggestion: RecommendedOutfit }
 
@@ -60,9 +58,6 @@ function isPendingAction(value: unknown): value is PendingOutfitAction {
       return isDraft(value.draft) && (value.source === 'today' || value.source === 'picker') &&
         (value.editing === undefined || typeof value.editing === 'string') &&
         (value.favorite === undefined || typeof value.favorite === 'boolean')
-    case 'open-calendar':
-      return isDate(value.date) && (value.view === 'month' || value.view === 'week') &&
-        (value.tab === 'favorites' || isStyle(value.tab))
     case 'record': return isDate(value.date) && isSuggestion(value.suggestion)
     case 'favorite': return isSuggestion(value.suggestion)
     default: return false
