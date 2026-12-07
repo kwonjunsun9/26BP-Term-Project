@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { Plus, X } from 'lucide-react'
 import OutfitColorPicker from './OutfitColorPicker'
 import { colorChipStyle } from './outfitColors'
@@ -19,6 +19,7 @@ type EditorProps = {
   editing: boolean
   pending: boolean
   saveError: string
+  notices: ReactNode
   colors: string[]
   addColor: (color: string) => void
   removeColor: (color: string) => void
@@ -43,7 +44,7 @@ async function preparePhoto(file: File) {
   }
 }
 
-export default function OutfitEditor({ initial, catalogPhotoPreview, editing, pending, saveError, colors, addColor, removeColor, save, onClose }: EditorProps) {
+export default function OutfitEditor({ initial, catalogPhotoPreview, editing, pending, saveError, notices, colors, addColor, removeColor, save, onClose }: EditorProps) {
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const styleSelect = useRef<HTMLSelectElement>(null)
@@ -134,6 +135,7 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, pe
     <dialog ref={dialog} className="outfit-dialog" aria-labelledby={id}
       onCancel={(event) => { if (pending) event.preventDefault() }}
       onClose={(event) => { if (event.target === event.currentTarget) onClose() }}>
+      {notices}
       <div className="outfit-dialog-heading">
         <h2 id={id}>{editing ? '내 옷차림 수정' : '내 옷차림 추가'}</h2>
         <button type="button" className="outfit-dialog-close outfit-editor-close" aria-label="닫기" disabled={pending} onClick={() => dialog.current?.close()}>

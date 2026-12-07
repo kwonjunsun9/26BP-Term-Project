@@ -1,8 +1,10 @@
 import { collection, doc, onSnapshot, onSnapshotsInSync, runTransaction } from 'firebase/firestore'
 import type { Firestore } from 'firebase/firestore'
+import { encodeOutfitSnapshot } from './outfitStore.ts'
 import type { OutfitData, OutfitRecord, PersonalOutfit } from './outfitStore'
 
 export { checkAccountOutfitConnection } from './accountOutfitConnection.ts'
+export { sameOutfitSnapshot } from './outfitStore.ts'
 
 type OutfitDocument = Omit<PersonalOutfit, 'id'> & { favorite: boolean }
 type DocumentValue = OutfitDocument | OutfitRecord
@@ -15,18 +17,6 @@ type Change = {
 
 export class OutfitConflict extends Error {}
 
-function encode(value: DocumentValue | undefined) {
-  return value === undefined ? undefined : JSON.stringify(value, (_key, item) =>
-    item && typeof item === 'object' && !Array.isArray(item)
-      ? Object.fromEntries(Object.entries(item).sort(([left], [right]) => left.localeCompare(right)))
-      : item,
-  )
-}
-
-export function sameOutfitSnapshot(first: OutfitRecord | undefined, second: OutfitRecord) {
-  return first === second || encode(first) === encode(second)
-}
-
 function outfitDocuments(data: OutfitData) {
   const favorites = new Set(data.favorites)
   return Object.fromEntries(data.outfits.map(({ id, ...outfit }) => [id, { ...outfit, favorite: favorites.has(id) }]))
@@ -37,8 +27,8 @@ function changedDocuments(before: OutfitData, after: OutfitData) {
   function compare(kind: Change['kind'], first: Record<string, DocumentValue | undefined>, second: typeof first) {
     for (const key of new Set([...Object.keys(first), ...Object.keys(second)])) {
       if (first[key] === second[key]) continue
-      const previous = encode(first[key])
-      const next = encode(second[key])
+      const previous = encodeOutfitSnapshot(first[key])
+      const next = encodeOutfitSnapshot(second[key])
       if (previous !== next) changes.push({ kind, key, before: previous, after: next })
     }
   }
@@ -92,7 +82,7 @@ function writeChanges(db: Firestore, uid: string, changes: Change[]) {
     changes.forEach(({ kind, before, after }, index) => {
       const snapshot = snapshots[index]
       const { createdAt: existingCreatedAt, ...existing } = snapshot.data() ?? {}
-      if (encode(snapshot.exists() ? existing as DocumentValue : undefined) !== before) throw new OutfitConflict()
+      if (encodeOutfitSnapshot(snapshot.exists() ? existing as DocumentValue : undefined) !== before) throw new OutfitConflict()
       if (after === undefined) {
         transaction.delete(refs[index])
       } else {

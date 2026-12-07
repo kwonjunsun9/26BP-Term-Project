@@ -57,6 +57,18 @@ export function sameOutfitPieces(first: Pieces, second: Pieces) {
   return pieceKinds.every((kind) => first[kind]?.[0] === second[kind]?.[0] && first[kind]?.[1] === second[kind]?.[1])
 }
 
+export function encodeOutfitSnapshot(value: OutfitRecord | undefined) {
+  return value === undefined ? undefined : JSON.stringify(value, (_key, item) =>
+    item && typeof item === 'object' && !Array.isArray(item)
+      ? Object.fromEntries(Object.entries(item).sort(([left], [right]) => left.localeCompare(right)))
+      : item,
+  )
+}
+
+export function sameOutfitSnapshot(first: OutfitRecord | undefined, second: OutfitRecord) {
+  return first === second || encodeOutfitSnapshot(first) === encodeOutfitSnapshot(second)
+}
+
 export function findRecordedOutfit(record: OutfitRecord, outfits: PersonalOutfit[]) {
   if (record.outfitId) return outfits.find(({ id }) => id === record.outfitId)
   if (record.suggested) return

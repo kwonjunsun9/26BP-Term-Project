@@ -32,6 +32,11 @@
   --outfit-head: 2.2rem;
   --outfit-piece-gap: .75rem;
   --outfit-piece-height: 2.55rem;
+  --outfit-overlay-top: calc(5.5625rem + env(safe-area-inset-top));
+}
+
+@media (max-width: 35rem) {
+  .outfit-view { --outfit-overlay-top: calc(5rem + env(safe-area-inset-top)); }
 }
 
 .outfit-weather {
@@ -352,6 +357,18 @@
   min-height: calc(var(--outfit-head) + .875rem);
 }
 
+.outfit-card-heading-label { display: flex; align-items: center; gap: .25rem; min-width: 0; }
+.outfit-today-card { container-type: inline-size; }
+.outfit-today-card .outfit-card-heading { flex-wrap: wrap; row-gap: 0; }
+.outfit-today-card .outfit-card-actions { gap: .25rem; flex: none; }
+.outfit-today-card .outfit-refresh { justify-items: start; padding-inline-start: .25rem; }
+.outfit-today-card .outfit-record-check { color: var(--accent); }
+
+@container (max-width: 15.5rem) {
+  .outfit-today-card .outfit-card-heading { padding-block: .1875rem .25rem; }
+  .outfit-today-card .outfit-card-heading-label { flex-basis: 100%; }
+}
+
 .outfit-card-heading h2 {
   min-width: 0;
   font-size: .95rem;
@@ -589,7 +606,7 @@
 .outfit-primary:disabled { opacity: .6; cursor: default; }
 .outfit-error { margin: .5rem 0; color: #9d2736; font-size: .8rem; }
 
-.outfit-storage-notice, .outfit-undo {
+.outfit-storage-notice {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -599,8 +616,8 @@
   border-radius: .7rem;
   background: var(--surface);
   font-size: .86rem;
+  margin-block: .85rem;
 }
-.outfit-storage-notice { margin-block: .85rem; }
 .outfit-storage-action {
   padding: .45rem .65rem;
   border: 1px solid var(--border);
@@ -611,7 +628,6 @@
   cursor: pointer;
 }
 .outfit-storage-action:disabled { opacity: .6; cursor: default; }
-.outfit-record-today { margin-block-start: .65rem; }
 
 .outfit-dialog.outfit-login-dialog {
   position: fixed;
@@ -670,13 +686,121 @@
   .outfit-login-dialog .login-description { margin-bottom: 1.4375rem; font-size: .8125rem; }
   .outfit-login-dialog .outfit-login-button { font-size: 1rem; }
 }
-.outfit-undo {
+.outfit-toast-stack {
   position: fixed;
-  z-index: 10;
-  inset-inline-end: 1rem;
-  inset-block-end: calc(var(--bottom-nav-space, 0px) + 1rem);
-  max-width: calc(100% - 2rem);
-  box-shadow: 0 .35rem 1.2rem #14295024;
+  z-index: 12;
+  inset: var(--outfit-overlay-top) 0 auto;
+  width: min(22.5rem, calc(100% - 1.5rem));
+  margin-inline: auto;
+  display: grid;
+  gap: .5rem;
+  pointer-events: none;
+}
+
+.outfit-toast {
+  --toast-surface: #f0f5ff;
+  --toast-border: #c8d9f7;
+  --toast-ink: #1d3d70;
+  --toast-accent: #285aac;
+  --toast-action: #dfebff;
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  min-height: 4.5rem;
+  padding: .4375rem .75rem;
+  border: 1px solid var(--toast-border);
+  border-radius: .8125rem;
+  background: var(--toast-surface);
+  color: var(--toast-ink);
+  box-shadow: 0 .5rem 1.5rem #263f6d21;
+  transition: opacity 450ms ease, transform 450ms ease;
+}
+
+.outfit-toast:is([data-icon='delete'], [data-icon='error'], [data-icon='duplicate']) {
+  --toast-surface: #fff3f3;
+  --toast-border: #edc8cf;
+  --toast-ink: #772c3a;
+  --toast-accent: #a4324b;
+  --toast-action: #fbe1e6;
+}
+
+.outfit-toast[data-icon='conflict'] {
+  --toast-surface: #fff7e8;
+  --toast-border: #ead5ac;
+  --toast-ink: #634718;
+  --toast-accent: #8a5c18;
+  --toast-action: #f9e9c9;
+}
+
+.outfit-toast-exiting { opacity: 0; transform: translateY(-.25rem); }
+.outfit-toast-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  color: var(--toast-accent);
+  background: var(--toast-action);
+}
+.outfit-toast-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; word-break: keep-all; }
+.outfit-toast-text { font-size: 1rem; line-height: 1.25; font-weight: 700; }
+.outfit-toast-detail { margin-top: .1875rem; font-size: .8125rem; line-height: 1.3; }
+.outfit-toast button {
+  flex: none;
+  pointer-events: auto;
+  min-height: 2.25rem;
+  padding: .3125rem .5rem;
+  border: 0;
+  border-radius: .4375rem;
+  background: var(--toast-action);
+  color: var(--toast-accent);
+  font-size: .8125rem;
+  font-weight: 730;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.outfit-toast button:hover { filter: brightness(.96); }
+.outfit-toast button:disabled { pointer-events: none; opacity: .65; }
+
+.outfit-dialog.outfit-record-confirmation {
+  position: fixed;
+  inset: var(--outfit-overlay-top) 0 auto;
+  width: min(24.375rem, calc(100% - 1.75rem));
+  margin: 0 auto;
+  padding: 1.4375rem;
+  border-radius: .9375rem;
+  overflow: visible;
+}
+.outfit-record-confirmation h2 { font-size: 1.125rem; letter-spacing: -.035em; word-break: keep-all; }
+.outfit-record-confirmation .outfit-toast-stack {
+  position: absolute;
+  inset: calc(100% + .5rem) auto auto 50%;
+  width: min(22.5rem, calc(100vw - 1.5rem));
+  transform: translateX(-50%);
+}
+.outfit-confirm-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; margin-top: 1.375rem; }
+.outfit-confirm-actions button {
+  min-height: 2.6875rem;
+  border: 1px solid #cbd8ec;
+  border-radius: .5rem;
+  background: var(--surface);
+  color: #31476b;
+  font-size: .875rem;
+  font-weight: 720;
+  cursor: pointer;
+}
+.outfit-confirm-actions button[value='yes'] { border-color: var(--accent); background: var(--accent); color: white; }
+.outfit-confirm-actions button[value='yes']:hover { background: var(--accent-pressed); }
+
+@media (max-width: 23.75rem) {
+  .outfit-toast { padding-block: .3125rem; }
+  .outfit-toast-text { font-size: .9375rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .outfit-toast { transition: opacity 100ms linear; }
+  .outfit-toast-exiting { transform: none; }
 }
 
 .outfit-palette-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .36rem .3rem; }
@@ -761,6 +885,9 @@
   .outfit-tabs { gap: .45rem; }
   .outfit-tabs button { min-height: 4.1rem; }
   .outfit-card, .outfit-add-card { flex-basis: min(17.5rem, 79%); min-width: 0; }
+  .outfit-today-card .outfit-card-heading { padding-block: .1875rem .25rem; }
+  .outfit-today-card .outfit-card-heading-label { flex-basis: 100%; }
+  .outfit-today-card .outfit-card-heading .outfit-icon-button { width: 2.75rem; height: 2.75rem; }
   .outfit-prev { inset-inline-start: -.5rem; }
   .outfit-next { inset-inline-end: -.5rem; }
 }
