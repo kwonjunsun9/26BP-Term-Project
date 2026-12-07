@@ -64,6 +64,13 @@ npx --yes firebase-tools@15.38.1 emulators:exec --project demo-won --only auth,f
 
 에뮬레이터 테스트 환경에는 Java 25를 사용합니다. 소유자와 제3자, 비로그인 상태에서 코디 및 기록 접근을 확인하고, 같은 계정의 다른 세션에서 변경 구독과 기록 복원을 검사합니다. GitHub Actions는 푸시와 PR에서 같은 빌드와 테스트를 실행합니다.
 
+| 테스트 파일 | 패턴 및 검증 항목 |
+| --- | --- |
+| `tests/kma-weather-adapter.test.mjs` | Adapter · 기상청 응답의 숫자·시각 변환, 발표 시각 경계, 일 최저·최고기온, 하늘 상태와 계절별 체감온도 |
+| `tests/request-cache.test.mjs` | Proxy · 만료 전 재사용, 만료 후 재요청, 동시 요청 병합, 실패 후 재시도, 용량 초과 시 삭제 순서 |
+| `tests/weather-proxy.test.mjs` | Proxy · 같은 격자의 `MISS` → `HIT` 전환, 외부 호출 횟수 유지, 오류 응답 `400`·`503`·`502` |
+| `tests/outfit-firestore.emulator.mjs` | Firestore Rules · 소유자만 접근, Observer · 다른 세션의 변경 수신, Command · 삭제한 기록 복원 |
+
 브라우저를 로컬 에뮬레이터에 연결할 때는 `.env.local`의 Firebase 프로젝트 ID를 `demo-won`으로 설정하고 나머지 Firebase 항목에도 테스트용 값을 넣은 뒤 `VITE_FIREBASE_USE_EMULATORS=true`를 추가합니다. 개발 서버는 Auth 9099번, Firestore 8189번을 사용합니다.
 
 ## 기술 스택과 배포
@@ -83,7 +90,7 @@ npx --yes firebase-tools@15.38.1 emulators:exec --project demo-won --only auth,f
 | 패턴 | 코드 근거와 현재 상태 |
 | --- | --- |
 | Adapter | `server/kmaWeatherAdapter.mjs`의 `toCurrentWeather`가 기상청 관측·예보를 앱의 현재 날씨 형식으로 변환합니다. |
-| Proxy | `server/weatherProxy.mjs`의 `createRequestCache`가 날씨 원본 요청 앞에서 유효 시간 내 응답과 진행 중인 요청을 재사용합니다. |
+| Proxy | `server/weatherProxy.mjs`는 `server/requestCache.mjs`의 `createRequestCache`로 기상청 응답과 진행 중인 요청을 재사용합니다. |
 | State | `src/outfit/OutfitWeather.tsx`에 로딩·성공·실패 상태 전환이 있습니다. GoF State의 근거로 제출하려면 상태별 동작과 위임 관계를 보강해야 합니다. |
 | Strategy | `src/outfit/recommendation.ts`의 `temperatureStrategies`가 체감온도 보정 알고리즘을 교체하며, 추천 테스트가 선택에 따른 결과를 검증합니다. 현재 옷차림 화면은 기본 전략을 사용합니다. |
 | Decorator | `src/outfit/recommendation.ts`에서 `withRainTip`, `withWindTip`, `withDustTip`을 기본 추천에 감싸 외출 팁을 추가합니다. |
