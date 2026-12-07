@@ -246,14 +246,17 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
   const [pending, setPending] = useState(false)
   const saving = useRef(false)
   const weather = useOutfitWeather(position, fallbackAttempt)
+  const temperature = weather.current?.temperature
   const feelsLike = weather.current?.feelsLike
   const recommendationWeather = {
+    temperature,
     feelsLike,
     pm10Grade: weather.current?.airQuality?.pm10?.grade,
     windSpeed: weather.current?.windSpeed,
     rainfall: weather.rainfall,
   }
-  const hasTemperature = feelsLike != null && Number.isFinite(feelsLike)
+  const hasTemperature = temperature != null && Number.isFinite(temperature)
+  const hasFeelsLikeTemperature = feelsLike != null && Number.isFinite(feelsLike)
   const todayRecommendations = getListRecommendations('today', todayTab)
 
   const resumeAction = useEffectEvent(() => {
@@ -708,7 +711,8 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
       ...personal.map((outfit) => ({ outfit })),
     ]
     const showRecommendations = recommendations && !isFavorites && weather.status === 'ready'
-    const recommendationReason = recommendation.reason || (!hasTemperature ? '추천에 필요한 날씨 정보가 부족해요.' : '')
+    const recommendationReason = recommendation.reason ||
+      (!hasTemperature || !hasFeelsLikeTemperature ? '추천에 필요한 날씨 정보가 부족합니다.' : '')
 
     return (
       <>
@@ -732,8 +736,8 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
           )}
         </div>
         <section id={prefix + '-panel'} role="tabpanel" aria-labelledby={prefix + '-tab-' + tab}>
-          {showRecommendations && hasTemperature && !recommended.length && (
-            <p className="outfit-empty">이 날씨에 맞는 코디 사진을 준비하고 있어요.</p>
+          {showRecommendations && hasFeelsLikeTemperature && !recommended.length && (
+            <p className="outfit-empty">이 날씨에 맞는 코디 사진을 준비 중입니다.</p>
           )}
           <OutfitCarousel id={prefix + '-cards'} key={`${recommendations}:${key}`}>
             {entries.map((entry) => renderCard(entry, source, tab, recommendation.canRefresh))}

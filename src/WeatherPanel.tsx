@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ComponentProps } from 'react'
 import { ChevronLeft, ChevronRight, Info, Navigation2, Umbrella, X } from 'lucide-react'
-import { fetchCurrentWeather, fetchWeatherForecast, getWeatherComment, isDaylight } from './weather'
+import { fetchCurrentWeather, fetchWeatherForecast, isDaylight } from './weather'
 import type { CurrentWeather, DustReading, HourlyForecastPoint, WeatherForecast, WeatherPosition, WeatherSky } from './weather'
 import WeatherScene from './WeatherScene'
+import { getWeatherOutingTip } from './outfit/recommendation'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 
 const sunColor = 'var(--weather-sun-icon, #c98218)'
@@ -502,13 +503,13 @@ function CurrentWeatherCard({ position, currentTime }: { position: WeatherPositi
   const weatherLabel = currentSky === 'sunny' || currentSky === 'clearNight'
     ? '맑음'
     : currentSky ? weatherIcons[currentSky].label : '날씨 상태 미제공'
-  const weatherComment = getWeatherComment(weather)
+  const [summary, ...advice] = getWeatherOutingTip(weather).split(/(?<=[.!?]) /)
 
   return (
     <>
       <p className="weather-comment">
-        <strong>{weatherComment.summary}</strong>
-        <span>{weatherComment.tip}</span>
+        <strong>{summary}</strong>{' '}
+        {advice.length > 0 && <span>{advice.join(' ')}</span>}
       </p>
       <div className="weather-overview">
         <div className="weather-summary" data-sky={currentSky ?? undefined}>

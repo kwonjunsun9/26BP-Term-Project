@@ -3,42 +3,64 @@ import test from 'node:test'
 import { existsSync } from 'node:fs'
 import { photoCatalog, pickPhotos } from '../src/outfit/outfit-photo-catalog.ts'
 import { outfitColorValue } from '../src/outfit/outfitColors.ts'
-import { getOutfitRecommendation, outfitStyles, replaceOutfitRecommendation } from '../src/outfit/recommendation.ts'
+import { getOutfitRecommendation, getWeatherOutingTip, outfitStyles, replaceOutfitRecommendation } from '../src/outfit/recommendation.ts'
 
-test('uses every feels-like temperature boundary', () => {
+test('uses the same actual temperature boundaries for outing tips and recommendation reasons', () => {
   const ranges = [
-    [4.9, /패딩/], [5, /도톰한 겉옷/], [9, /트렌치코트/], [12, /셔츠나 티셔츠/],
-    [17, /가볍게 겹쳐/], [20, /긴팔/], [23, /반팔/], [28, /민소매/],
+    [-1, /^영하의 날씨/, /영하에도/], [0, /^기온이 낮아/, /도톰한 겉옷/],
+    [5, /^날씨가 쌀쌀해요/, /무스탕이나 울 재킷/], [9, /^날씨가 조금 서늘해요/, /울 재킷이나 점퍼/],
+    [12, /^날씨가 선선해요/, /워크 재킷 또는 가디건/], [17, /^활동하기 좋은/, /줄무늬 티셔츠/],
+    [20, /^날씨가 따뜻해요/, /데님이나 스커트/], [23, /^조금 더워요/, /조금 더운 날/],
+    [28, /^너무 더워요/, /더운 날의 일상복/], [31, /^매우 더워요/, /겉옷 없이/],
   ]
-  for (const [feelsLike, reason] of ranges) {
-    assert.match(getOutfitRecommendation({ feelsLike }).reason, reason)
+  const reasonFor = (temperature) => getOutfitRecommendation({ temperature, feelsLike: 16 }).reason
+  const tipFor = (temperature) => getWeatherOutingTip({ temperature, windSpeed: 2.9 })
+  for (const [index, [temperature, tip, reason]] of ranges.entries()) {
+    assert.match(tipFor(temperature), tip)
+    assert.match(reasonFor(temperature), reason)
+    if (index > 0) {
+      const [previousTemperature] = ranges[index - 1]
+      assert.equal(tipFor(temperature - 0.01), tipFor(previousTemperature))
+      assert.equal(reasonFor(temperature - 0.01), reasonFor(previousTemperature))
+    }
   }
+  assert.equal(getWeatherOutingTip({ temperature: 12, windSpeed: 3 }),
+    '선선한 날씨와 바람이 불어요. 긴팔 위에 바람막이나 가벼운 재킷을 걸쳐 볼까요?')
+  assert.equal(getWeatherOutingTip({ temperature: null, windSpeed: 7 }),
+    '기온을 확인할 수 없습니다. 외출 전에 날씨를 한 번 확인해 주세요.')
 })
 
-test('uses the existing style explanation and shows no temperature prefix', () => {
+test('uses the selected style with actual temperature and continues to select photos by feels-like temperature', () => {
   const styles = Object.keys(outfitStyles)
-  const reasons = styles.map((style) => getOutfitRecommendation({ feelsLike: 14.139724647897264 }, { style }).reason)
+  const reasons = styles.map((style) => getOutfitRecommendation({ temperature: 14, feelsLike: 16 }, { style }).reason)
   assert.equal(new Set(reasons).size, styles.length)
   for (const reason of reasons) {
     assert.ok(reason)
-    assert.doesNotMatch(reason, /[0-9°]|체감/)
+    assert.doesNotMatch(reason, /°C|체감온도/)
   }
-  assert.equal(getOutfitRecommendation({ feelsLike: 8 }, { style: null }).reason, '')
+  const cold = getOutfitRecommendation({ temperature: -1, feelsLike: 16 })
+  const hot = getOutfitRecommendation({ temperature: 31, feelsLike: 16 })
+  const missing = getOutfitRecommendation({ temperature: null, feelsLike: 16 })
+  assert.notEqual(cold.reason, hot.reason)
+  assert.equal(missing.reason, '')
+  assert.deepEqual(hot.outfits, cold.outfits)
+  assert.deepEqual(missing.outfits, cold.outfits)
+  assert.equal(getOutfitRecommendation({ temperature: 8, feelsLike: 8 }, { style: null }).reason, '')
 })
 
 test('adds rain, wind and dust tips independently, including boundaries and missing values', () => {
   const tips = (weather) => getOutfitRecommendation(weather).tips.map(({ text }) => text)
   const folding = '접이식 우산 챙기기'
-  const large = '대형 우산 챙기기'
-  const heavy = '비가 매우 강하니 외출을 자제해 주세요.'
-  const caution = '강풍주의'
-  const wind = '바람이 매우 강함'
-  const mask = '마스크 착용하기'
-  assert.deepEqual(tips({ rainfall: '0', windSpeed: 3.9 }), [])
+  const large = '장우산 챙기기'
+  const heavy = '폭우 주의, 외출 자제하기'
+  const caution = '바람 강함'
+  const wind = '매우 강한 바람 주의'
+  const mask = '공기가 안좋으니 마스크 착용'
+  assert.deepEqual(tips({ rainfall: '0', windSpeed: 2.99 }), [])
   assert.deepEqual(tips({ rainfall: '1mm 미만', windSpeed: 0 }), [])
-  assert.deepEqual(tips({ rainfall: '1mm', windSpeed: 4 }), [folding, caution])
-  assert.deepEqual(tips({ rainfall: '1mm', windSpeed: 7.9 }), [folding, caution])
-  assert.deepEqual(tips({ rainfall: '2.9mm', windSpeed: 8 }), [folding, wind])
+  assert.deepEqual(tips({ rainfall: '1mm', windSpeed: 3 }), [folding, caution])
+  assert.deepEqual(tips({ rainfall: '1mm', windSpeed: 6.99 }), [folding, caution])
+  assert.deepEqual(tips({ rainfall: '2.9mm', windSpeed: 7 }), [folding, wind])
   assert.deepEqual(tips({ rainfall: '3mm 미만' }), [folding])
   assert.deepEqual(tips({ rainfall: '3mm', windSpeed: null }), [large])
   assert.deepEqual(tips({ rainfall: '29.9mm' }), [large])

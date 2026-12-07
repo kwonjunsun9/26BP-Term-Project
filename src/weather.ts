@@ -123,45 +123,6 @@ export function isDaylight(time: Date, { latitude, longitude }: WeatherPosition)
   return sineOfElevation >= Math.sin(-0.833 * radians)
 }
 
-export function getWeatherComment({ temperature, windSpeed }: Pick<CurrentWeather, 'temperature' | 'windSpeed'>) {
-  const breezy = windSpeed !== null && windSpeed >= 3
-
-  if (temperature === null) {
-    return {
-      summary: '기온을 확인할 수 없어요.',
-      tip: breezy ? '바람을 막아 줄 외투를 챙겨보세요.' : '외출 전 현지 날씨를 확인해 주세요.',
-    }
-  }
-
-  if (temperature < 0) {
-    return {
-      summary: breezy ? '영하의 기온에 바람까지 불어 더 춥게 느껴져요.' : '지금은 영하의 기온이라 추워요.',
-      tip: '따뜻한 외투를 입고 목도리를 챙겨보세요.',
-    }
-  }
-
-  if (temperature < 10) {
-    return {
-      summary: breezy ? '기온이 낮고 바람이 불어 쌀쌀해요.' : '지금은 기온이 낮아 쌀쌀해요.',
-      tip: breezy ? '니트 위에 바람을 막아 줄 외투를 걸쳐보세요.' : '니트에 따뜻한 재킷을 걸쳐보세요.',
-    }
-  }
-
-  if (temperature < 18) {
-    return {
-      summary: breezy ? '선선한 기온에 바람도 불어요.' : '지금은 선선해요.',
-      tip: breezy ? '바람을 막아 줄 가벼운 재킷을 챙겨보세요.' : '가벼운 재킷을 챙겨보세요.',
-    }
-  }
-
-  const hot = temperature >= 25
-  const summary = hot ? '지금은 더운 편이에요.' : '지금은 포근해요.'
-  return {
-    summary: breezy ? `${summary} 바람도 불어요.` : summary,
-    tip: hot ? '통기성 좋은 반소매를 입어보세요.' : '가벼운 긴팔 상의를 입어보세요.',
-  }
-}
-
 type WeatherQuery = Pick<WeatherPosition, 'grid' | 'areaNo'>
 
 async function fetchWeather<T>(endpoint: 'current' | 'forecast', { grid, areaNo }: WeatherQuery, signal: AbortSignal): Promise<T> {

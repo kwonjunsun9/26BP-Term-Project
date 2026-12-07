@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { MapPin, ShieldPlus, Umbrella, Wind } from 'lucide-react'
-import { fetchCurrentWeather, fetchWeatherForecast, getWeatherComment } from '../weather'
+import { fetchCurrentWeather, fetchWeatherForecast } from '../weather'
 import type { CurrentWeather, WeatherPosition } from '../weather'
+import { getWeatherOutingTip } from './recommendation'
 import type { OutingTip } from './recommendation'
 
 type WeatherView = {
@@ -76,7 +77,7 @@ export default function OutfitWeather({ district, current, status, tips, retry }
   tips: OutingTip[]
   retry: () => void
 }) {
-  const comment = current && getWeatherComment(current)
+  const outingTip = current && getWeatherOutingTip(current)
   return (
     <section className="outfit-weather" aria-label="옷차림 기준 날씨">
       <div className="outfit-weather-main">
@@ -94,11 +95,11 @@ export default function OutfitWeather({ district, current, status, tips, retry }
       <div className="outfit-weather-tips">
         <strong>외출 Tip</strong>
         <div className="outfit-tips-content">
-          {comment && <p>{comment.summary} {comment.tip}</p>}
-          {status === 'loading' && <p role="status">날씨를 불러오는 중이에요.</p>}
+          {outingTip && <p>{outingTip}</p>}
+          {status === 'loading' && <p role="status">날씨를 불러오는 중입니다.</p>}
           {status === 'error' && (
             <>
-              <p role="status">현재 날씨를 불러오지 못했어요.</p>
+              <p role="status">현재 날씨를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</p>
               <button type="button" className="weather-retry" onClick={retry}>다시 시도</button>
             </>
           )}
