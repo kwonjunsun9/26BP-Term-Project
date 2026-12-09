@@ -20,8 +20,10 @@
 ### 오늘의 뉴스
 
 - 모바일에서 옷차림 화면을 왼쪽으로 밀면 오른쪽에 있는 뉴스 화면이 열립니다. 모바일과 PC 모두 상단 탭으로 이동할 수 있습니다.
-- 주요 뉴스 3건의 제목, 언론사, 보도 시각을 표시하고 원문 기사로 연결합니다.
-- 뉴스 조회에 실패하면 뉴스 화면에서 다시 시도할 수 있습니다. 이때 날씨와 옷차림 추천은 계속 이용할 수 있습니다.
+- 한국 Google Trends 인기 검색어를 최대 20개 표시하고 10개씩 넘겨 봅니다. 수집이 지연되면 마지막 목록 또는 한국 RSS를 사용합니다.
+- 인기 검색어를 선택하면 네이버와 Google의 관련 기사를 각각 최대 5개까지 보여 줍니다. 실패한 출처에는 개별 재시도 버튼이 표시되며, 각 기사 링크는 새 탭에서 열립니다. 홈에는 포털 검색, 최근 HOT 이슈, 분야별 뉴스와 언론사별 목록이 있습니다.
+- 네이버 연동에는 NAVER API HUB의 Client ID와 Secret을 서버 환경변수 `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`로 설정합니다. Vite 개발 서버는 `.env.local`, 운영 서버는 Node 프로세스 환경변수를 사용합니다. Google 뉴스 RSS는 인증 정보가 필요 없습니다.
+- 운영 환경에서 `NEWS_TRENDS_SNAPSHOT`을 쓰기 가능한 파일 경로로 설정하면 마지막 정상 인기 검색어를 서버를 재시작한 뒤에도 재사용합니다.
 
 ### 내 옷차림 기록
 
@@ -79,6 +81,9 @@ npx --yes firebase-tools@15.38.1 emulators:exec --project demo-won --only auth,f
 | `tests/kma-weather-adapter.test.mjs` | Adapter · 기상청 응답의 숫자·시각 변환, 발표 시각 경계, 일 최저·최고기온, 하늘 상태와 계절별 체감온도 |
 | `tests/request-cache.test.mjs` | Proxy · 만료 전 재사용, 만료 후 재요청, 동시 요청 병합, 실패 후 재시도, 용량 초과 시 삭제 순서 |
 | `tests/weather-proxy.test.mjs` | Proxy · 같은 격자의 `MISS` → `HIT` 전환, 외부 호출 횟수 유지, 오류 응답 `400`·`503`·`502` |
+| `tests/trends-api.test.mjs` | 웹·RSS 변환, 순위 변동, 요청 캐시, 이전 목록과 추천 검색어 대체 |
+| `tests/news-providers.test.mjs` | 제공자 요청·응답 변환, 네이버 순서 유지, 출처별 Composite와 실패한 출처만 재호출 |
+| `tests/news-publishers.test.mjs` | 언론사 피드, HOT 이슈 집계와 분야별 API |
 | `tests/pending-outfit-action.test.mjs` | 로그인 전 작업의 임시 보관, 한 번만 복원, 만료와 형식 검사 |
 | `tests/account-outfit-connection.test.mjs` | 계정 구독의 시간 초과, REST 진단, 데이터가 도착했을 때의 진단 취소 |
 | `tests/outfit-device-settings.test.mjs` | 기존 기기 설정 유지, 코디와 기록을 제외한 설정 저장 |
@@ -106,7 +111,8 @@ npx --yes firebase-tools@15.38.1 emulators:exec --project demo-won --only auth,f
 | Adapter | `server/kmaWeatherAdapter.mjs`의 `toCurrentWeather`가 기상청 관측·예보를 앱의 현재 날씨 형식으로 변환합니다. |
 | Proxy | `server/weatherProxy.mjs`는 `server/requestCache.mjs`의 `createRequestCache`로 기상청 응답과 진행 중인 요청을 재사용합니다. |
 | State | `src/outfit/OutfitWeather.tsx`에 로딩·성공·실패 상태 전환이 있습니다. GoF State의 근거로 제출하려면 상태별 동작과 위임 관계를 보강해야 합니다. |
-| Strategy | 뉴스 제공자 구현 예정입니다. 뉴스 출처 선택에 따라 네이버 또는 구글 제공자의 검색 전략을 적용합니다. |
+| Strategy | `server/news/providers.mjs`의 NAVER API HUB·Google News RSS 제공자가 공통 `search` 계약을 사용합니다. `source`에 따라 미들웨어가 제공자를 선택합니다. |
+| Composite | 같은 모듈의 `createCompositeProvider`가 두 제공자에게 동시에 위임하고 결과와 실패 상태를 출처별로 반환합니다. |
 | Decorator | `src/outfit/recommendation.ts`에서 `withRainTip`, `withWindTip`, `withDustTip`을 기본 추천에 감싸 외출 팁을 추가합니다. |
 | Facade | `src/outfit/recommendation.ts`의 `getOutfitRecommendation`이 사진 선택과 팁 적용을 화면에 하나의 호출로 제공합니다. 지역별 날씨 조회는 별도 흐름입니다. |
 | Observer | `src/outfit/outfitFirestore.ts`의 `observeAccountOutfits`가 두 컬렉션의 스냅샷을 구독해 코디 목록과 기록 화면이 공유하는 상태를 갱신합니다. |

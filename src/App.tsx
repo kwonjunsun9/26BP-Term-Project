@@ -8,7 +8,7 @@ import LoginMenu from './LoginMenu'
 import { auth } from './firebase'
 import OutfitDate from './outfit/OutfitDate'
 import OutfitPanel from './outfit/OutfitPanel'
-import { sampleNews } from './sampleData'
+import NewsPage from './news/NewsPage'
 import WeatherPanel from './WeatherPanel'
 import { isWeatherRegion, toWeatherPosition, weatherRegions } from './weather'
 import type { TouchEvent } from 'react'
@@ -87,10 +87,11 @@ export default function App() {
   function startSwipe(event: TouchEvent<HTMLElement>) {
     swipeStart.current = null
     if (!window.matchMedia('(max-width: 46rem)').matches || event.touches.length !== 1) return
-    if (!(event.target instanceof Element) || event.target.closest(
-      'a, button, input, select, textarea, [data-hourly-swipe], .forecast-icon-guide, .weather-source-popup, [data-outfit-scroll], dialog',
+    const target = event.nativeEvent.composedPath().find(node => node instanceof Element)
+    if (!(target instanceof Element) || target.closest(
+      'a, button, input, select, textarea, [data-hourly-swipe], .forecast-icon-guide, .weather-source-popup, [data-outfit-scroll], dialog, .press-strip, .trend-list.swipeable',
     )) return
-    const forecastScroller = event.target.closest('.weekly-forecast-scroll')
+    const forecastScroller = target.closest('.weekly-forecast-scroll')
     if (forecastScroller && forecastScroller.scrollWidth > forecastScroller.clientWidth) return
 
     const { clientX, clientY, identifier } = event.touches[0]
@@ -190,10 +191,13 @@ export default function App() {
 
   const displayedLocation = location ?? weatherRegions[selectedRegion]
   const weatherPosition = locating || checkingPermission ? null : displayedLocation
+  const newsHome = new URLSearchParams(window.location.search).has('keyword')
+    ? window.location.pathname + '#news'
+    : '#news'
 
   return (
     <>
-      <header className="app-header">
+      <header className={page === 'news' ? 'app-header news-header' : 'app-header'}>
         <div className="header-inner container">
           <a className="brand" href="#weather" aria-label="WON" lang="en" translate="no">
             <img className="brand-wordmark" src={wonWordmark} width={696} height={258} alt="" />
@@ -201,7 +205,7 @@ export default function App() {
           <div className="header-actions">
             <nav className="navigation" aria-label="주 메뉴">
               {pages.map(({ id, label, Icon }) => (
-                <a key={id} href={`#${id}`} lang="en" aria-current={page === id ? 'page' : undefined}>
+                <a key={id} href={id === 'news' ? newsHome : `#${id}`} lang="en" aria-current={page === id ? 'page' : undefined}>
                   <span className="navigation-icon" aria-hidden="true"><Icon /></span>
                   {label}
                 </a>
@@ -214,10 +218,11 @@ export default function App() {
 
       <main
         key={page}
-        className={`container page ${page === 'news' ? '' : page + '-page'}`}
+        className={`container page ${page}-page`}
         ref={main}
         tabIndex={-1}
-        aria-labelledby="page-title"
+        aria-label={page === 'news' ? '오늘의 뉴스' : undefined}
+        aria-labelledby={page === 'news' ? undefined : 'page-title'}
         data-swipe={swipeDirection ?? undefined}
         onTouchStart={startSwipe}
         onTouchEnd={endSwipe}
@@ -294,25 +299,7 @@ export default function App() {
           </>
         )}
 
-        {page === 'news' && (
-          <>
-            <div className="page-heading">
-              <h1 id="page-title">오늘의 뉴스</h1>
-              <span className="sample-label">예시 기사</span>
-            </div>
-            <ul className="news-list">
-              {sampleNews.map(({ category, title, summary }) => (
-                <li key={title}>
-                  <article>
-                    <p className="item-category">{category}</p>
-                    <h2>{title}</h2>
-                    <p className="item-detail">{summary}</p>
-                  </article>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
+        {page === 'news' && <NewsPage />}
       </main>
     </>
   )
