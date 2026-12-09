@@ -15,6 +15,7 @@ export function createSearchInterest({ naverClientId, naverClientSecret, fetchIm
       const { results } = JSON.parse(await fetchText(fetchImpl, trendUrl, {
         method: 'POST',
         redirect: 'error',
+        signal: AbortSignal.timeout(5_000),
         headers: {
           'Content-Type': 'application/json',
           'X-NCP-APIGW-API-KEY-ID': naverClientId,

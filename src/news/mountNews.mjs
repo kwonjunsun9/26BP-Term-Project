@@ -59,6 +59,10 @@ export function mountNews(root) {
   ];
 
   const newsProviders = ['naver', 'google'];
+  const newsRetryTimers = new Map();
+  signal.addEventListener('abort', () => {
+    for (const timer of newsRetryTimers.values()) clearTimeout(timer);
+  }, { once: true });
   const googlePublisherNames = new Map();
   const movementLabels = {
     up: ['▲', '계단 상승'],
@@ -91,8 +95,10 @@ export function mountNews(root) {
     chartSeries.replaceChildren();
 
     let result;
+    let limited = false;
     try {
       const response = await request('/api/search-interest?' + new URLSearchParams({ q: query }));
+      limited = response.status === 429;
       if (response.ok) result = await response.json();
     } catch {
       // Keep the interest failure inside its own section.
@@ -108,7 +114,7 @@ export function mountNews(root) {
       return;
     }
     if (result?.state !== 'ok' || !Array.isArray(result.points) || !result.points.length) {
-      status.textContent = '검색 관심도를 불러오지 못했어요.';
+      status.textContent = limited ? '요청이 많아요. 잠시 후 다시 확인해 주세요.' : '검색 관심도를 불러오지 못했어요.';
       return;
     }
 
@@ -148,16 +154,27 @@ export function mountNews(root) {
     }
   }
 
-  function renderGroup({ id, status, items }) {
+  function renderGroup({ id, status, items, retryAfter = 0 }) {
     const section = root.querySelector('#' + id + '-results');
     const provider = section.querySelector('h3').textContent;
     const message = section.querySelector('.news-message');
     const retry = section.querySelector('.news-retry');
     const retrying = status === 'loading' && !retry.hidden;
     retry.hidden = status !== 'failed' && !retrying;
-    retry.setAttribute('aria-disabled', String(retrying));
-    retry.title = provider + (retrying ? ' 다시 불러오는 중' : ' 다시 시도');
-    retry.setAttribute('aria-label', retry.title);
+    clearTimeout(newsRetryTimers.get(id));
+    newsRetryTimers.delete(id);
+    const cooling = status === 'failed' && Number.isFinite(retryAfter) && retryAfter > 0;
+    const retryLabel = provider + ' 다시 시도';
+    retry.setAttribute('aria-disabled', String(retrying || cooling));
+    retry.title = retrying ? provider + ' 다시 불러오는 중' : cooling ? retryLabel + ' · 잠시 기다려 주세요' : retryLabel;
+    retry.setAttribute('aria-label', retrying ? retry.title : retryLabel);
+    if (cooling) {
+      newsRetryTimers.set(id, setTimeout(() => {
+        newsRetryTimers.delete(id);
+        retry.setAttribute('aria-disabled', 'false');
+        retry.title = retryLabel;
+      }, Math.min(retryAfter, 30) * 1_000));
+    }
     const list = section.querySelector('.articles');
     section.dataset.state = status;
     section.setAttribute('aria-busy', String(status === 'loading'));
@@ -236,8 +253,11 @@ export function mountNews(root) {
     for (const id of newsProviders) {
       const section = root.querySelector('#' + id + '-results');
       section.querySelector('h3').tabIndex = -1;
-      section.querySelector('.news-retry').addEventListener('click', () => {
-        if (section.dataset.state === 'failed') void loadRelatedNews(query, id);
+      const retry = section.querySelector('.news-retry');
+      retry.addEventListener('click', () => {
+        if (section.dataset.state === 'failed' && retry.getAttribute('aria-disabled') !== 'true') {
+          void loadRelatedNews(query, id);
+        }
       });
     }
     void loadRelatedNews(query);

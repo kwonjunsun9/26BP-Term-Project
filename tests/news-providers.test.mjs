@@ -139,9 +139,13 @@ test('the Composite starts both provider requests before either has returned', a
 function call(middleware, url, method = 'GET') {
   return new Promise((resolve,reject) => {
     const res = {
-      setHeader() {},
+      setHeader(name, value) { (this.headers ??= {})[name] = value },
       writeHead(code) { this.code = code },
-      end(text) { resolve({ code:this.code, body:JSON.parse(text) }) },
+      end(text) {
+        const result = { code: this.code, body: JSON.parse(text) }
+        if (this.code === 429) result.retryAfter = this.headers?.['Retry-After']
+        resolve(result)
+      },
     }
     middleware({url,method},res,()=>reject(new Error('Unexpected fallthrough'))).catch(reject)
   })
@@ -169,7 +173,8 @@ test('search interest handles invalid requests, unset credentials and upstream f
 test('related news keeps the same contract for all and single-source retries', async () => {
   const calls = []
   let fail = true
-  const middleware = createNewsMiddleware({ ...key, fetchImpl: async url => {
+  let time = now()
+  const middleware = createNewsMiddleware({ ...key, now: () => time, fetchImpl: async url => {
     const naver = url.includes('ntruss')
     calls.push(naver ? 'naver' : 'google')
     if (!naver && fail) return new Response('', { status:503 })
@@ -178,7 +183,12 @@ test('related news keeps the same contract for all and single-source retries', a
   const result = await call(middleware, '/api/news?q=%EC%BD%94%EC%8A%A4%ED%94%BC&source=all')
   assert.equal(result.code,200)
   assert.deepEqual(result.body.groups.map(group => group.status),['ok','failed'])
+  assert.equal(result.body.groups[1].retryAfter, 4)
   fail = false
+  const blocked = await call(middleware, '/api/news?q=%EC%BD%94%EC%8A%A4%ED%94%BC&source=google')
+  assert.equal(blocked.body.groups[0].retryAfter, 4)
+  assert.deepEqual(calls, ['naver', 'google'])
+  time += 4_000
   const retry = await call(middleware, '/api/news?q=%EC%BD%94%EC%8A%A4%ED%94%BC&source=google')
   assert.deepEqual(calls,['naver','google','google'])
   assert.deepEqual(retry.body.groups.map(group => [group.id,group.status]),[['google','ok']])
@@ -190,7 +200,8 @@ test('related news keeps the same contract for all and single-source retries', a
 test('when both providers fail, each can be retried independently after another failure', async () => {
   const calls = []
   const failing = new Set(['naver', 'google'])
-  const middleware = createNewsMiddleware({ ...key, now, fetchImpl: async url => {
+  let time = now()
+  const middleware = createNewsMiddleware({ ...key, now: () => time, fetchImpl: async url => {
     const id = url.includes('ntruss') ? 'naver' : 'google'
     calls.push(id)
     if (failing.has(id)) return new Response('', { status: 503 })
@@ -198,10 +209,12 @@ test('when both providers fail, each can be retried independently after another 
   } })
   const request = source => call(middleware, '/api/news?q=k&source=' + source)
   assert.deepEqual((await request('all')).body.groups.map(group => group.status), ['failed', 'failed'])
-  assert.deepEqual((await request('naver')).body.groups, [{ id: 'naver', status: 'failed', items: [] }])
+  time += 4_000
+  assert.deepEqual((await request('naver')).body.groups, [{ id: 'naver', status: 'failed', items: [], retryAfter: 4 }])
   failing.delete('google')
   assert.deepEqual((await request('google')).body.groups.map(group => [group.id, group.status, group.items.length]), [['google', 'ok', 2]])
   failing.delete('naver')
+  time += 4_000
   assert.deepEqual((await request('naver')).body.groups.map(group => [group.id, group.status, group.items.length]), [['naver', 'ok', 1]])
   assert.deepEqual(calls, ['naver', 'google', 'naver', 'google', 'naver'])
 })
@@ -213,4 +226,81 @@ test('unset NAVER credentials stay distinct from network failure and never call 
   } })
   const { body } = await call(middleware,'/api/news?q=x')
   assert.deepEqual(body.groups.map(({ status,items }) => [status,items.length]),[['unconfigured',0],['ok',0]])
+})
+
+test('concurrent all and source requests share lookups, and the source cache expires after 60 seconds', async () => {
+  const ready = Promise.withResolvers()
+  const calls = []
+  let time = now()
+  const middleware = createNewsMiddleware({ ...key, now: () => time, fetchImpl: async url => {
+    calls.push(url)
+    await ready.promise
+    return url.includes('ntruss') ? Response.json({ items: [] }) : new Response(rss)
+  } })
+  const all = call(middleware, '/api/news?q=k')
+  const naver = call(middleware, '/api/news?q=%20k%20&source=naver')
+  const google = call(middleware, '/api/news?q=k&source=google')
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(calls.length, 2)
+  ready.resolve()
+  const [combined, onlyNaver, onlyGoogle] = await Promise.all([all, naver, google])
+  assert.deepEqual(combined.body.groups, [...onlyNaver.body.groups, ...onlyGoogle.body.groups])
+  time += 59_999
+  await call(middleware, '/api/news?q=k')
+  assert.equal(calls.length, 2)
+  time += 1
+  await call(middleware, '/api/news?q=k')
+  assert.equal(calls.length, 4)
+})
+
+test('DataLab coalesces pending and bounded empty responses, expires and changes date at Korean midnight', async () => {
+  const pending = Promise.withResolvers()
+  const requests = []
+  let time = Date.parse('2026-12-09T23:57:30+09:00')
+  const middleware = createNewsMiddleware({ ...key, now: () => time, fetchImpl: async (_url, options) => {
+    requests.push(JSON.parse(options.body))
+    await pending.promise
+    return Response.json({ results: [] })
+  } })
+  const search = () => call(middleware, '/api/search-interest?q=k')
+  const first = search()
+  const second = search()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(requests.length, 1)
+  pending.resolve()
+  assert.deepEqual(await first, await second)
+  assert.equal((await search()).body.state, 'empty')
+  time += 120_000
+  await search()
+  assert.equal(requests.length, 2)
+  time += 30_000
+  await search()
+  assert.deepEqual(requests.map(body => body.endDate), ['2026-12-08', '2026-12-08', '2026-12-09'])
+})
+
+test('excess new lookups are limited without sharing budgets across sources or blocking cache hits', async () => {
+  const calls = []
+  let time = now()
+  const middleware = createNewsMiddleware({ ...key, now: () => time, fetchImpl: async url => {
+    calls.push(url)
+    return url.includes('search-trend') ? Response.json({ results: [] })
+      : url.includes('ntruss') ? Response.json({ items: [] }) : new Response(rss)
+  } })
+  for (let index = 0; index < 8; index++) {
+    assert.equal((await call(middleware, '/api/news?source=google&q=' + index)).body.groups[0].status, 'ok')
+    assert.equal((await call(middleware, '/api/search-interest?q=' + index)).code, 200)
+  }
+  assert.equal((await call(middleware, '/api/news?source=google&q=0')).body.groups[0].status, 'ok')
+  const combined = await call(middleware, '/api/news?q=excess')
+  assert.deepEqual(combined.body.groups.map(group => [group.id, group.status, group.retryAfter]), [
+    ['naver', 'ok', undefined], ['google', 'failed', 2],
+  ])
+  assert.deepEqual(await call(middleware, '/api/search-interest?q=excess'), {
+    code: 429, body: { state: 'unavailable', points: [] }, retryAfter: '2',
+  })
+  assert.equal(calls.length, 17)
+  time += 2_000
+  assert.equal((await call(middleware, '/api/news?source=google&q=excess')).body.groups[0].status, 'ok')
+  assert.equal((await call(middleware, '/api/search-interest?q=excess')).code, 200)
+  assert.equal(calls.length, 19)
 })
