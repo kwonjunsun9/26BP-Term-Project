@@ -38,6 +38,8 @@ export function rssTrends(xml) {
 export function createTrendsService({ fetchImpl = fetch, now = Date.now, snapshotFile } = {}) {
   const cache = createRequestCache(now, ttl, 1)
   let lastSuccess
+  let requestVersion = 0
+  let nextRetry = -Infinity
   const initial = snapshotFile ? readFile(snapshotFile, 'utf8').then(text => {
     const snapshot = JSON.parse(text)
     if (['web','rss'].includes(snapshot?.source) && snapshot.state === 'ok'
@@ -86,5 +88,11 @@ export function createTrendsService({ fetchImpl = fetch, now = Date.now, snapsho
     }
   }
 
-  return () => cache('trends', refresh).promise
+  return (retry = false) => {
+    if (retry && now() >= nextRetry) {
+      nextRetry = now() + 30_000
+      requestVersion++
+    }
+    return cache(requestVersion, refresh).promise
+  }
 }

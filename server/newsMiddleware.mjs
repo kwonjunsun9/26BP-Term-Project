@@ -1,4 +1,7 @@
 import { createTrendsService } from './news/trends.mjs'
+import { createPublisherFeeds } from './news/publisherFeeds.mjs'
+import { createHotIssues } from './news/hotIssues.mjs'
+import { CATEGORY_NAMES, SOURCES } from './news/publisherSettings.mjs'
 import { createCompositeProvider, createGoogleProvider, createNaverProvider } from './news/providers.mjs'
 
 function respond(res, status, value) {
@@ -8,17 +11,35 @@ function respond(res, status, value) {
 
 export function createNewsMiddleware(options = {}) {
   const trends = createTrendsService(options)
+  const publishers = createPublisherFeeds(options)
+  const hotIssues = createHotIssues(publishers, options.now)
   const naver = createNaverProvider(options)
   const google = createGoogleProvider(options)
   const providers = new Map([naver, google, createCompositeProvider([naver, google])].map(provider => [provider.id, provider]))
   return async (req, res, next) => {
     const { pathname, searchParams } = new URL(req.url, 'http://localhost')
-    if (pathname !== '/api/trends' && pathname !== '/api/news') return next()
+    const publisher = pathname.startsWith('/api/press/') ? pathname.slice('/api/press/'.length) : null
+    const categoryRoute = pathname === '/api/category-news'
+    if (!['/api/trends','/api/news','/api/hot-issues'].includes(pathname) && !categoryRoute && publisher === null) return next()
     if (req.method !== 'GET') {
       res.setHeader('Allow', 'GET')
       return respond(res, 405, { error: 'method_not_allowed' })
     }
-    if (pathname === '/api/trends') return respond(res, 200, await trends())
+    if (pathname === '/api/trends') return respond(res, 200, await trends(searchParams.get('retry') === '1'))
+    if (pathname === '/api/hot-issues') {
+      const value = await hotIssues()
+      return respond(res, value.state === 'unavailable' ? 503 : 200, value)
+    }
+    if (categoryRoute || publisher !== null) {
+      if (publisher !== null && !Object.hasOwn(SOURCES, publisher)) return respond(res, 404, { error:'unknown_publisher' })
+      const categories = searchParams.getAll('category')
+      const category = categories[0] ?? 'all'
+      if (categories.length > 1 || (category !== 'all' && !Object.hasOwn(CATEGORY_NAMES, category))) {
+        return respond(res, 400, { error:'unknown_category' })
+      }
+      const value = categoryRoute ? await publishers.categoryNews(category) : await publishers.get(publisher, category)
+      return respond(res, value.state === 'unavailable' ? 503 : 200, value)
+    }
     const queries = searchParams.getAll('q')
     const sources = searchParams.getAll('source')
     const query = queries[0]?.trim()
