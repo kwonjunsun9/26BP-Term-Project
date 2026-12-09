@@ -85,7 +85,8 @@ npx --yes firebase-tools@15.38.1 emulators:exec --project demo-won --only auth,f
 | `tests/news-providers.test.mjs` | 제공자 요청·응답 변환, 네이버 순서 유지, 출처별 Composite와 실패한 출처만 재호출 |
 | `tests/news-publishers.test.mjs` | 언론사 피드, HOT 이슈 집계와 분야별 API |
 | `tests/pending-outfit-action.test.mjs` | 로그인 전 작업의 임시 보관, 한 번만 복원, 만료와 형식 검사 |
-| `tests/account-outfit-connection.test.mjs` | 계정 구독의 시간 초과, REST 진단, 데이터가 도착했을 때의 진단 취소 |
+| `tests/account-outfit-connection.test.mjs` | 계정 구독 사건 전달, REST 진단과 시간 제한, 취소 후 늦은 응답 무시 |
+| `tests/account-connection-state.test.mjs` | State · 연결 중·지연·준비됨·실패의 사건별 전환, 저장 허용과 재시도 조건 |
 | `tests/outfit-device-settings.test.mjs` | 기존 기기 설정 유지, 코디와 기록을 제외한 설정 저장 |
 | `tests/outfit-validation.test.mjs` | 편집기 입력 검사 · 카탈로그 저장과 경계값 허용, 잘못된 필드 형식 거절 |
 | `tests/outfit-firestore.emulator.mjs` | Firestore Rules · 소유자만 접근, 쓰기 형식과 거절 후 기존 데이터 보존, Observer · 다른 세션의 변경 수신, Command · 삭제한 기록 복원 |
@@ -110,7 +111,7 @@ npx --yes firebase-tools@15.38.1 emulators:exec --project demo-won --only auth,f
 | --- | --- |
 | Adapter | `server/kmaWeatherAdapter.mjs`의 `toCurrentWeather`가 기상청 관측·예보를 앱의 현재 날씨 형식으로 변환합니다. |
 | Proxy | `server/weatherProxy.mjs`는 `server/requestCache.mjs`의 `createRequestCache`로 기상청 응답과 진행 중인 요청을 재사용합니다. |
-| State | `src/outfit/OutfitWeather.tsx`에 로딩·성공·실패 상태 전환이 있습니다. GoF State의 근거로 제출하려면 상태별 동작과 위임 관계를 보강해야 합니다. |
+| State | `src/outfit/accountConnectionState.ts`의 연결 상태 객체가 사건별 전환과 화면 정보를 관리합니다. `useOutfitStorage`는 구독·타이머·진단에서 온 사건을 현재 상태에 위임합니다. |
 | Strategy | `server/news/providers.mjs`의 NAVER API HUB·Google News RSS 제공자가 공통 `search` 계약을 사용합니다. `source`에 따라 미들웨어가 제공자를 선택합니다. |
 | Composite | 같은 모듈의 `createCompositeProvider`가 두 제공자에게 동시에 위임하고 결과와 실패 상태를 출처별로 반환합니다. |
 | Decorator | `src/outfit/recommendation.ts`에서 `withRainTip`, `withWindTip`, `withDustTip`을 기본 추천에 감싸 외출 팁을 추가합니다. |
