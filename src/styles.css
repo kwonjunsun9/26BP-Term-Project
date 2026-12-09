@@ -40,7 +40,7 @@ a, button, select {
                   max(clamp(1rem, 3.5vw, 2rem), env(safe-area-inset-right));
 }
 
-.container.weather-page, .container.outfit-page, .header-inner.container { width: min(100%, 84rem); }
+.container.weather-page, .container.outfit-page, .container.news-page, .header-inner.container { width: min(100%, 84rem); }
 
 .app-header {
   background: var(--surface);
@@ -231,10 +231,7 @@ a, button, select {
 
 .page { padding-top: clamp(1.5rem, 3.5vw, 2.75rem); padding-bottom: 3rem; }
 .page:focus { outline: none; }
-.container.news-page, .news-header .header-inner.container { width: min(100% - 40px, 1120px); padding: 0; }
-@media (max-width: 620px) {
-  .container.news-page, .news-header .header-inner.container { width: calc(100% - 28px); }
-}
+.container.news-page { padding-block: 0; }
 @media (max-width: 46rem) { .container.news-page { padding-bottom: var(--bottom-nav-space); } }
 .page-heading, .page-title-group {
   display: flex;

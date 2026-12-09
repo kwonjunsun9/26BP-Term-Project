@@ -3,6 +3,7 @@ import { createPublisherFeeds } from './news/publisherFeeds.mjs'
 import { createHotIssues } from './news/hotIssues.mjs'
 import { CATEGORY_NAMES, SOURCES } from './news/publisherSettings.mjs'
 import { createCompositeProvider, createGoogleProvider, createNaverProvider } from './news/providers.mjs'
+import { createSearchInterest } from './news/searchInterest.mjs'
 
 function respond(res, status, value) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
@@ -15,12 +16,14 @@ export function createNewsMiddleware(options = {}) {
   const hotIssues = createHotIssues(publishers, options.now)
   const naver = createNaverProvider(options)
   const google = createGoogleProvider(options)
+  const searchInterest = createSearchInterest(options)
   const providers = new Map([naver, google, createCompositeProvider([naver, google])].map(provider => [provider.id, provider]))
   return async (req, res, next) => {
     const { pathname, searchParams } = new URL(req.url, 'http://localhost')
     const publisher = pathname.startsWith('/api/press/') ? pathname.slice('/api/press/'.length) : null
     const categoryRoute = pathname === '/api/category-news'
-    if (!['/api/trends','/api/news','/api/hot-issues'].includes(pathname) && !categoryRoute && publisher === null) return next()
+    if (!['/api/trends','/api/news','/api/hot-issues','/api/search-interest'].includes(pathname)
+      && !categoryRoute && publisher === null) return next()
     if (req.method !== 'GET') {
       res.setHeader('Allow', 'GET')
       return respond(res, 405, { error: 'method_not_allowed' })
@@ -41,11 +44,17 @@ export function createNewsMiddleware(options = {}) {
       return respond(res, value.state === 'unavailable' ? 503 : 200, value)
     }
     const queries = searchParams.getAll('q')
-    const sources = searchParams.getAll('source')
     const query = queries[0]?.trim()
+    const validQuery = queries.length === 1 && query && query.length <= 120
+    if (pathname === '/api/search-interest') {
+      if (!validQuery) return respond(res, 400, { error: 'invalid_interest_query' })
+      const result = await searchInterest(query)
+      return respond(res, result.state === 'unavailable' ? 502 : 200, result)
+    }
+    const sources = searchParams.getAll('source')
     const source = sources[0] ?? 'all'
     const provider = providers.get(source)
-    if (queries.length !== 1 || !query || query.length > 120 || sources.length > 1 || !provider) {
+    if (!validQuery || sources.length > 1 || !provider) {
       return respond(res, 400, { error: 'invalid_news_query' })
     }
     return respond(res, 200, { query, source, groups: await provider.search(query) })

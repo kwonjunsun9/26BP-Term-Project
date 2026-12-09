@@ -51,15 +51,29 @@
       </header>
       <p class="visually-hidden" id="result-count" role="status"></p>
       <section class="news-group" id="naver-results" aria-labelledby="naver-heading">
-        <h3 id="naver-heading">네이버 뉴스</h3>
-        <p class="news-message" role="status" hidden></p>
-        <button class="news-retry" type="button" aria-describedby="naver-heading" hidden>다시 시도</button>
+        <h3 id="naver-heading"><img width="18" height="18" alt="">네이버 뉴스</h3>
+        <div class="news-group-status">
+          <p class="news-message" role="status" hidden></p>
+          <button class="news-retry" type="button" aria-label="네이버 뉴스 다시 시도" hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 12A8 8 0 1 0 17.66 17.66" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              <path d="m16.5 11.5 3.5 3.5 3.5-3.5z" fill="currentColor"/>
+            </svg>
+          </button>
+        </div>
         <ul class="articles"></ul>
       </section>
       <section class="news-group" id="google-results" aria-labelledby="google-heading">
-        <h3 id="google-heading">Google 뉴스</h3>
-        <p class="news-message" role="status" hidden></p>
-        <button class="news-retry" type="button" aria-describedby="google-heading" hidden>다시 시도</button>
+        <h3 id="google-heading"><img width="18" height="18" alt="">Google 뉴스</h3>
+        <div class="news-group-status">
+          <p class="news-message" role="status" hidden></p>
+          <button class="news-retry" type="button" aria-label="Google 뉴스 다시 시도" hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 12A8 8 0 1 0 17.66 17.66" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              <path d="m16.5 11.5 3.5 3.5 3.5-3.5z" fill="currentColor"/>
+            </svg>
+          </button>
+        </div>
         <ul class="articles"></ul>
       </section>
     </section>
@@ -69,16 +83,16 @@
         <h2 class="interest-title" id="interest-heading"><span class="query" id="interest-query"></span> 최근 1주일간 얼마나 관심이 있었을까요?</h2>
         <details class="section-info">
           <summary aria-label="검색 관심도 정보"><span aria-hidden="true">i</span></summary>
-          <p id="interest-caption">최근 7일 · 일별 상대 지수 · 기간 내 최고치 100 · 네이버 데이터랩 예시</p>
+          <p id="interest-caption">어제까지 7일 · 일별 상대 지수 · 기간 내 최고치 100 · 네이버 데이터랩</p>
         </details>
       </header>
       <div class="interest-content">
-        <figure class="interest-chart" id="interest-chart" aria-labelledby="interest-heading" aria-describedby="interest-caption">
+        <figure class="interest-chart" id="interest-chart" aria-labelledby="interest-heading" aria-describedby="interest-caption" hidden>
           <div class="chart-axis" aria-hidden="true"><span>100</span><span>50</span><span>0</span></div>
           <div class="chart-grid" aria-hidden="true"></div>
           <ol class="chart-series" id="chart-series" role="list"></ol>
         </figure>
-        <p class="chart-unavailable" id="interest-empty" hidden>이 검색어의 관심도 예시가 없어요.</p>
+        <p class="chart-unavailable" id="interest-status" role="status" hidden></p>
       </div>
     </section>
   </div>

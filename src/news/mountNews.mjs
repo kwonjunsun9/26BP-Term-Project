@@ -7,30 +7,6 @@ export function mountNews(root) {
   const repeat = (callback, delay) => intervals.push(window.setInterval(callback, delay));
   const request = (path, options) => fetch(path, { ...options, signal });
 
-  // 트렌드, 관심도, 기사 제목은 화면 검토용 예시입니다.
-  const exampleTrends = [
-    { keyword: '첫눈', movement: 'up', difference: 2, values: [12, 19, 25, 44, 78, 100, 88] },
-    { keyword: '겨울 축제', movement: 'new', values: [42, 47, 41, 66, 100, 87, 74] },
-    { keyword: '코스피', movement: 'down', difference: 1, values: [71, 89, 100, 96, 57, 70, 62] },
-    { keyword: '한파', movement: 'same', values: [13, 21, 16, 32, 62, 88, 100] },
-    { keyword: '공연 예매', movement: 'up', difference: 3, values: [27, 44, 100, 69, 54, 36, 55] },
-    { keyword: '겨울철 미세먼지', movement: 'down', difference: 2, values: [82, 100, 70, 65, 42, 70, 58] },
-    { keyword: '야간 개장', movement: 'new', values: [22, 21, 44, 37, 50, 100, 75] },
-    { keyword: '서울 지하철', movement: 'up', difference: 1, values: [63, 57, 69, 55, 68, 81, 100] },
-    { keyword: '눈길 안전', movement: 'same', values: [9, 13, 16, 41, 59, 100, 83] },
-    { keyword: '연말 전시', movement: 'down', difference: 1, values: [40, 38, 45, 77, 100, 80, 72] },
-    { keyword: '환율', movement: 'up', difference: 2, values: [48, 74, 59, 65, 100, 91, 75] },
-    { keyword: '겨울 여행', movement: 'new', values: [32, 44, 53, 69, 81, 100, 92] },
-    { keyword: '대표팀 친선경기', movement: 'down', difference: 2, values: [23, 47, 71, 83, 100, 62, 50] },
-    { keyword: '전기차 배터리', movement: 'up', difference: 3, values: [55, 76, 57, 62, 68, 82, 100] },
-    { keyword: '겨울철 건강', movement: 'same', values: [60, 68, 79, 83, 100, 85, 96] },
-    { keyword: '도서관 겨울 특강', movement: 'new', values: [11, 18, 28, 43, 53, 100, 91] },
-    { keyword: '고속철도 예매', movement: 'down', difference: 4, values: [51, 79, 100, 85, 68, 63, 55] },
-    { keyword: '연말정산', movement: 'up', difference: 1, values: [44, 52, 60, 67, 72, 100, 98] },
-    { keyword: '겨울철 난방비', movement: 'same', values: [16, 27, 36, 59, 78, 86, 100] },
-    { keyword: '실내 데이트', movement: 'new', values: [24, 46, 44, 61, 72, 100, 88] },
-  ];
-
   const pressSources = [
     {
       id: 'kbs', name: 'KBS', feed: '최신 기사', url: 'https://news.kbs.co.kr/',
@@ -83,6 +59,7 @@ export function mountNews(root) {
   ];
 
   const newsProviders = ['naver', 'google'];
+  const googlePublisherNames = new Map();
   const movementLabels = {
     up: ['▲', '계단 상승'],
     down: ['▼', '계단 하락'],
@@ -104,23 +81,48 @@ export function mountNews(root) {
     return element;
   }
 
-  function renderInterest(query) {
-    const sample = exampleTrends.find(({ keyword }) => keyword === query);
+  async function renderInterest(query) {
     root.querySelector('#interest-query').textContent = '‘' + query + '’';
-    root.querySelector('#interest-empty').hidden = Boolean(sample);
-    chart.hidden = !sample;
+    const status = root.querySelector('#interest-status');
+    status.hidden = false;
+    status.dataset.state = 'loading';
+    status.textContent = '검색 관심도를 불러오는 중…';
+    chart.hidden = true;
     chartSeries.replaceChildren();
-    if (!sample) return;
 
-    sample.values.forEach((value, index) => {
-      const day = String(index + 1).padStart(2, '0');
+    let result;
+    try {
+      const response = await request('/api/search-interest?' + new URLSearchParams({ q: query }));
+      if (response.ok) result = await response.json();
+    } catch {
+      // Keep the interest failure inside its own section.
+    }
+    if (signal.aborted) return;
+    status.dataset.state = result?.state ?? 'unavailable';
+    if (result?.state === 'unconfigured') {
+      status.textContent = '네이버 데이터랩 인증 정보가 설정되면 관심도를 표시해요.';
+      return;
+    }
+    if (result?.state === 'empty') {
+      status.textContent = '최근 1주일간 이 검색어에 대한 관심도 데이터가 없습니다.';
+      return;
+    }
+    if (result?.state !== 'ok' || !Array.isArray(result.points) || !result.points.length) {
+      status.textContent = '검색 관심도를 불러오지 못했어요.';
+      return;
+    }
+
+    const formatRatio = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 });
+    for (const { date, ratio } of result.points) {
       const point = addElement(chartSeries, 'li', 'chart-point');
       const track = addElement(point, 'span', 'chart-track');
-      track.style.setProperty('--value', value);
-      addElement(track, 'span', 'chart-bar').setAttribute('aria-hidden', 'true');
-      addElement(track, 'span', 'chart-value', String(value));
-      addElement(point, 'time', 'chart-date', '12/' + day).dateTime = '2026-12-' + day;
-    });
+      track.style.setProperty('--value', ratio ?? 0);
+      if (ratio !== null) addElement(track, 'span', 'chart-bar').setAttribute('aria-hidden', 'true');
+      addElement(track, 'span', 'chart-value', ratio === null ? '—' : formatRatio.format(ratio));
+      addElement(point, 'time', 'chart-date', date.slice(5).replace('-', '/')).dateTime = date;
+    }
+    status.hidden = true;
+    chart.hidden = false;
   }
 
   function publisherDisplayName(source) {
@@ -129,25 +131,45 @@ export function mountNews(root) {
     return publisher?.[1] ?? source;
   }
 
+  const publisherDomain = (domain = '') => domain.toLowerCase().replace(/^(?:www|m)\./, '').replace(/\.$/, '');
+
+  function rememberGooglePublishers(items) {
+    googlePublisherNames.clear();
+    for (const { domain, source } of items) {
+      const key = publisherDomain(domain);
+      const name = source?.trim();
+      // A Google or Naver portal URL cannot identify the original publisher.
+      if (!key || /(?:^|\.)(?:google|naver)\.com$/.test(key) || !/[가-힣]/.test(name ?? '')) continue;
+      const previous = googlePublisherNames.get(key);
+      googlePublisherNames.set(key, previous === undefined || previous === name ? name : null);
+    }
+    for (const label of root.querySelectorAll('#naver-results [data-publisher-domain]')) {
+      label.textContent = googlePublisherNames.get(label.dataset.publisherDomain) ?? label.dataset.publisherFallback;
+    }
+  }
+
   function renderGroup({ id, status, items }) {
     const section = root.querySelector('#' + id + '-results');
+    const provider = section.querySelector('h3').textContent;
     const message = section.querySelector('.news-message');
     const retry = section.querySelector('.news-retry');
-    retry.hidden = status !== 'failed' && !(status === 'loading' && !retry.hidden);
-    retry.setAttribute('aria-disabled', String(status === 'loading'));
-    retry.textContent = status === 'loading' ? '다시 불러오는 중…' : '다시 시도';
+    const retrying = status === 'loading' && !retry.hidden;
+    retry.hidden = status !== 'failed' && !retrying;
+    retry.setAttribute('aria-disabled', String(retrying));
+    retry.title = provider + (retrying ? ' 다시 불러오는 중' : ' 다시 시도');
+    retry.setAttribute('aria-label', retry.title);
     const list = section.querySelector('.articles');
     section.dataset.state = status;
     section.setAttribute('aria-busy', String(status === 'loading'));
     list.replaceChildren();
 
-    if (status === 'loading') message.textContent = '불러오는 중…';
-    else if (status === 'failed') message.textContent = '이 출처의 결과를 불러오지 못했어요.';
+    if (status === 'loading') message.textContent = retrying ? '다시 불러오는 중…' : '불러오는 중…';
+    else if (status === 'failed') message.textContent = '관련된 ' + provider + '를 받아오지 못했습니다. 다시 시도해주세요.';
     else if (status === 'unconfigured') message.textContent = '네이버 뉴스 검색 API 인증 정보가 설정되면 결과가 표시됩니다.';
     else message.textContent = '이 검색어와 관련된 기사가 없어요.';
     message.hidden = items.length > 0;
 
-    for (const { title, source, publishedAt, url } of items) {
+    for (const { title, source, domain, publishedAt, url } of items) {
       const sourceName = source?.trim() ?? '';
       const publisher = publisherDisplayName(sourceName);
       const headline = title;
@@ -160,7 +182,15 @@ export function mountNews(root) {
       const article = addElement(link, 'div');
       addElement(article, 'span', 'article-title', headline);
       const metadata = addElement(article, 'span', 'article-meta');
-      if (publisher) addElement(metadata, 'span', '', publisher);
+      if (publisher) {
+        const label = addElement(metadata, 'span', '', publisher);
+        const domainKey = publisherDomain(domain);
+        if (id === 'naver' && domainKey && publisherDomain(publisher) === domainKey) {
+          label.dataset.publisherDomain = domainKey;
+          label.dataset.publisherFallback = publisher;
+          label.textContent = googlePublisherNames.get(domainKey) ?? publisher;
+        }
+      }
       if (publishedAt) {
         const date = new Date(publishedAt);
         addElement(metadata, 'time', '', pressDate.format(date)).dateTime = publishedAt;
@@ -183,9 +213,12 @@ export function mountNews(root) {
       // Each requested provider receives its own failure state.
     }
     if (signal.aborted) return;
+    const findGroup = id => groups.find(group => group?.id === id && Array.isArray(group.items)
+      && ['ok', 'failed', 'unconfigured'].includes(group.status));
+    const google = findGroup('google');
+    if (requested.includes('google') && google?.status === 'ok') rememberGooglePublishers(google.items);
     for (const id of requested) {
-      const group = groups.find(group => group?.id === id && Array.isArray(group.items)
-        && ['ok', 'failed', 'unconfigured'].includes(group.status));
+      const group = findGroup(id);
       const section = root.querySelector('#' + id + '-results');
       const wasRetrying = root.activeElement === section.querySelector('.news-retry');
       renderGroup(group ?? { id, status: 'failed', items: [] });
@@ -361,7 +394,12 @@ export function mountNews(root) {
 
   function initKeywordSearch(query) {
     const search = root.querySelector('#keyword-search-submit');
-    search.parentElement.prepend(root.querySelector('#keyword-portal-picker'));
+    const picker = root.querySelector('#keyword-portal-picker');
+    search.parentElement.prepend(picker);
+    for (const provider of ['naver', 'google']) {
+      const headingIcon = root.querySelector(`#${provider}-heading img`);
+      headingIcon.src = picker.querySelector(`button[value="${provider}"] img`).src;
+    }
     initPortalPicker(({ name, url, param }) => {
       const destination = new URL(url);
       destination.searchParams.set(param, query);
@@ -399,7 +437,9 @@ export function mountNews(root) {
     document.title = query + ' 관련 뉴스 · WON';
     keywordValue.textContent = query;
     renderKeywordRank();
-    renderInterest(query);
+    queueMicrotask(() => {
+      if (!signal.aborted) void renderInterest(query);
+    });
     void renderNews(query);
   }
 

@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createCompositeProvider, createGoogleProvider, createNaverProvider } from '../server/news/providers.mjs'
+import { createSearchInterest } from '../server/news/searchInterest.mjs'
 import { createNewsMiddleware } from '../server/newsMiddleware.mjs'
 
 const date = 'Wed, 09 Dec 2026 09:00:00 +0900'
@@ -11,6 +12,48 @@ const rss = '<rss><channel>' +
   '<item><title>오래된 기사 - 매체</title><link>https://news.google.com/rss/a</link><source url="https://example.com/">매체</source><pubDate>Tue, 08 Dec 2026 09:00:00 +0900</pubDate></item>' +
   '<item><title>새 기사 - 매체</title><link>https://news.google.com/rss/b</link><source url="https://example.com/">매체</source><pubDate>' + date + '</pubDate></item>' +
   '<item><title>깨진 기사</title></item></channel></rss>'
+
+test('DataLab requests seven complete days in Korea and preserves gaps and zero values', async () => {
+  const search = createSearchInterest({
+    ...key,
+    now: () => Date.parse('2026-12-08T15:10:00Z'),
+    fetchImpl: async (url, options) => {
+      assert.equal(url, 'https://naverapihub.apigw.ntruss.com/search-trend/v1/search')
+      assert.equal(options.method, 'POST')
+      assert.equal(options.redirect, 'error')
+      assert.equal(options.headers['Content-Type'], 'application/json')
+      assert.equal(options.headers['X-NCP-APIGW-API-KEY-ID'], key.naverClientId)
+      assert.equal(options.headers['X-NCP-APIGW-API-KEY'], key.naverClientSecret)
+      assert.deepEqual(JSON.parse(options.body), {
+        startDate: '2026-12-02', endDate: '2026-12-08', timeUnit: 'date',
+        keywordGroups: [{ groupName: '김유정', keywords: ['김유정'] }],
+      })
+      return Response.json({ results: [{ data: [
+        { period: '2026-12-08', ratio: 100 },
+        { period: '2026-12-03', ratio: 30.625 },
+        { period: '2026-12-01', ratio: 80 },
+        { period: '2026-12-02', ratio: 0 },
+        { period: '2026-12-06', ratio: 110 },
+      ] }] })
+    },
+  })
+  assert.deepEqual(await search('김유정'), { state: 'ok', points: [
+    { date: '2026-12-02', ratio: 0 },
+    { date: '2026-12-03', ratio: 30.625 },
+    { date: '2026-12-04', ratio: null },
+    { date: '2026-12-05', ratio: null },
+    { date: '2026-12-06', ratio: null },
+    { date: '2026-12-07', ratio: null },
+    { date: '2026-12-08', ratio: 100 },
+  ] })
+})
+
+test('DataLab distinguishes empty data from an invalid upstream response', async () => {
+  const empty = createSearchInterest({ ...key, now, fetchImpl: async () => Response.json({ results: [{ data: [] }] }) })
+  const invalid = createSearchInterest({ ...key, now, fetchImpl: async () => Response.json({ results: [{ data: null }] }) })
+  assert.deepEqual(await empty('검색어'), { state: 'empty', points: [] })
+  assert.deepEqual(await invalid('검색어'), { state: 'unavailable', points: [] })
+})
 
 test('NAVER API HUB sends server credentials, decodes display text and preserves the returned order', async () => {
   const naver = createNaverProvider({ ...key, now, fetchImpl: async (url, { headers }) => {
@@ -103,6 +146,25 @@ function call(middleware, url, method = 'GET') {
     middleware({url,method},res,()=>reject(new Error('Unexpected fallthrough'))).catch(reject)
   })
 }
+
+test('search interest handles invalid requests, unset credentials and upstream failures', async () => {
+  let upstreamCalls = 0
+  const fetchImpl = async () => {
+    upstreamCalls++
+    return new Response('', { status: 403 })
+  }
+  const configured = createNewsMiddleware({ ...key, now, fetchImpl })
+  const unconfigured = createNewsMiddleware({ now, fetchImpl })
+  const url = '/api/search-interest?q=keyword'
+  assert.equal((await call(configured, url, 'POST')).code, 405)
+  assert.equal((await call(configured, '/api/search-interest?q=%20')).code, 400)
+  assert.equal((await call(configured, url + '&q=other')).code, 400)
+  assert.equal((await call(configured, '/api/search-interest?q=' + 'x'.repeat(121))).code, 400)
+  assert.deepEqual(await call(unconfigured, url), { code: 200, body: { state: 'unconfigured', points: [] } })
+  assert.equal(upstreamCalls, 0)
+  assert.deepEqual(await call(configured, url), { code: 502, body: { state: 'unavailable', points: [] } })
+  assert.equal(upstreamCalls, 1)
+})
 
 test('related news keeps the same contract for all and single-source retries', async () => {
   const calls = []

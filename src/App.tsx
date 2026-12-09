@@ -197,7 +197,7 @@ export default function App() {
 
   return (
     <>
-      <header className={page === 'news' ? 'app-header news-header' : 'app-header'}>
+      <header className="app-header">
         <div className="header-inner container">
           <a className="brand" href="#weather" aria-label="WON" lang="en" translate="no">
             <img className="brand-wordmark" src={wonWordmark} width={696} height={258} alt="" />

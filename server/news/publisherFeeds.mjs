@@ -48,7 +48,9 @@ function articleRows(raw, format, sourceUrl) {
 export function parsePublisherArticles(raw, [label, format, sourceUrl], publisher) {
   const articles = new Map()
   for (const [rawTitle, url, date, tags] of articleRows(raw, format, sourceUrl)) {
-    const title = plainText(rawTitle.replace(/^<!\[CDATA\[([\s\S]*)\]\]>$/, '$1')).replace(/\s+/g, ' ')
+    const titleMarkup = rawTitle.replace(/^<!\[CDATA\[([\s\S]*)\]\]>$/, '$1')
+      .replace(/&amp;(?=#(?:\d+|x[\da-f]+);)/gi, '&')
+    const title = plainText(titleMarkup).replace(/\s+/g, ' ')
     const address = webAddress(url)
     if (!title || !address || articles.has(address.href) || (publisher === 'kbs' && !korea.test(title))) continue
     articles.set(address.href, { title, url: address.href, publishedAt: articleDate(date),

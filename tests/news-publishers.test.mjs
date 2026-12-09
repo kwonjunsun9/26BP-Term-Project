@@ -16,6 +16,22 @@ test('publisher RSS decodes titles, resolves categories and rejects non-web link
   assert.deepEqual(parsePublisherArticles(rss(han,'javascript:alert(1)'),list,'newsis'),[])
 })
 
+test('JoongAng latest-article sitemap decodes escaped numeric references as title text', () => {
+  const feed = SOURCES.joongang.find(([, format]) => format === 'sitemap')
+  const sitemap = `
+    <urlset xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">
+      <url>
+        <loc>https://www.joongang.co.kr/article/1</loc>
+        <news:news>
+          <news:title><![CDATA[&amp;#91;속보&amp;#x5D; AI &amp;#60;검색&amp;#62;]]></news:title>
+        </news:news>
+      </url>
+    </urlset>
+  `
+
+  assert.equal(parsePublisherArticles(sitemap, feed, 'joongang')[0].title, '[속보] AI <검색>')
+})
+
 test('publisher and category results share in-flight feed fetches', async () => {
   let hits=0
   const feeds=createPublisherFeeds({fetchImpl: async url => {

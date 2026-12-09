@@ -1,30 +1,9 @@
 import { articleDate, fetchText, plainText, rssItems, valueText, webAddress } from './feedParsing.mjs'
+import { publisherName } from './publisherNames.mjs'
 
 const limit = 5
 const recentNewsWindow = 7 * 24 * 60 * 60 * 1000
 const hostOf = address => address?.hostname.replace(/^www\./, '') ?? ''
-const publishers = [
-  ['newsis.com', '뉴시스'],
-  ['hankyung.com', '한국경제'],
-  ['imbc.com', 'MBC'],
-  ['mbc.co.kr', 'MBC'],
-  ['kbs.co.kr', 'KBS'],
-  ['sbs.co.kr', 'SBS'],
-  ['jtbc.co.kr', 'JTBC'],
-  ['yna.co.kr', '연합뉴스'],
-  ['chosun.com', '조선일보'],
-  ['joongang.co.kr', '중앙일보'],
-  ['donga.com', '동아일보'],
-  ['khan.co.kr', '경향신문'],
-  ['hani.co.kr', '한겨레'],
-  ['mk.co.kr', '매일경제'],
-  ['nocutnews.co.kr', '노컷뉴스'],
-]
-
-function publisherName(domain, feedName = '') {
-  const publisher = publishers.find(([host]) => domain === host || domain.endsWith('.' + host))
-  return publisher?.[1] || feedName || domain
-}
 
 function provider(id, load) {
   return {
