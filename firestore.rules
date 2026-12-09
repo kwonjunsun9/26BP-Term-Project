@@ -51,16 +51,32 @@ service cloud.firestore {
         && (!('outfitId' in data) || data.outfitId is string);
     }
 
+    function canSave(uid) {
+      let deletion = /databases/$(database)/documents/accountDeletions/$(uid);
+      return isOwner(uid) && (!exists(deletion) || get(deletion).data.expiresAt <= request.time);
+    }
+
+    match /accountDeletions/{uid} {
+      allow create, update: if isOwner(uid)
+        && request.auth.token.auth_time is int
+        && request.auth.token.auth_time * 1000 >= request.time.toMillis() - 300000
+        && request.resource.data.keys().hasOnly(['startedAt', 'expiresAt'])
+        && request.resource.data.startedAt == request.time
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time + duration.value(1, 'h')
+        && request.resource.data.expiresAt <= request.time + duration.value(6, 'h');
+    }
+
     match /users/{uid}/records/{date} {
       allow read, delete: if isOwner(uid);
-      allow create, update: if isOwner(uid)
+      allow create, update: if canSave(uid)
         && date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && validRecord(request.resource.data);
     }
 
     match /users/{uid}/outfits/{outfitId} {
       allow read, delete: if isOwner(uid);
-      allow create, update: if isOwner(uid) && validOutfit(request.resource.data);
+      allow create, update: if canSave(uid) && validOutfit(request.resource.data);
     }
   }
 }

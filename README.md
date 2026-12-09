@@ -39,6 +39,12 @@
 2. **Authentication → Sign-in method → Google**에서 Google 제공자를 활성화하고 프로젝트 지원 이메일을 선택합니다. **Authentication → Settings → Authorized domains**에 `localhost`와 배포 시 사용할 JCloud 호스트를 추가합니다.
 3. `npm ci`와 `npm run dev`를 실행한 뒤 상단 사람 아이콘에서 **Google 로그인**을 선택합니다. JCloud에서는 같은 `VITE_FIREBASE_*` 변수를 `npm run build` 실행 환경에 설정합니다.
 
+### 회원탈퇴
+
+로그인한 사용자는 계정 메뉴의 **로그아웃** 아래에서 **회원탈퇴**를 선택할 수 있습니다. 현재 Google 계정을 다시 확인한 뒤 본인 기록과 코디를 삭제하고 Firebase 로그인 계정을 삭제합니다. 탈퇴 중에는 다른 탭에서도 새 코디와 기록을 저장할 수 없습니다. 연결이 끊기면 같은 계정으로 다시 인증해 남은 삭제를 이어갈 수 있습니다.
+
+배포할 때는 회원탈퇴 화면을 공개하기 전에 이 저장소의 Firestore Rules를 먼저 적용합니다. Firebase 콘솔의 Firestore TTL 정책에 컬렉션 그룹 `accountDeletions`의 `expiresAt`을 등록하면, 이전 로그인 토큰의 기록 재생성을 막기 위한 임시 문서가 만료 후 자동 정리됩니다. TTL 자동 삭제에는 과금 설정이 필요합니다. TTL을 쓰지 않는 환경에서는 운영자가 `expiresAt`이 지난 임시 문서를 Firestore 콘솔에서 정리합니다.
+
 ### 채점 준비
 
 테스트 계정 안내는 LMS에서 확인할 수 있습니다. 앱 상단의 사람 아이콘에서 **Google 로그인**을 선택합니다.
