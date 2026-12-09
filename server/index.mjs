@@ -2,7 +2,9 @@ import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname } from 'node:path'
 import { createWeatherMiddleware } from './weatherProxy.mjs'
+import { createNewsMiddleware } from './newsMiddleware.mjs'
 
+const newsMiddleware = createNewsMiddleware({ snapshotFile: process.env.NEWS_TRENDS_SNAPSHOT })
 const dist = new URL('../dist/', import.meta.url)
 const weatherMiddleware = createWeatherMiddleware({ serviceKey: process.env.KMA_SERVICE_KEY })
 const contentTypes = {
@@ -40,5 +42,5 @@ async function serveApp(req, res) {
 
 const port = Number(process.env.PORT ?? 3000)
 createServer((req, res) => {
-  void weatherMiddleware(req, res, () => serveApp(req, res)).catch(() => res.writeHead(400).end())
+  void weatherMiddleware(req, res, () => newsMiddleware(req, res, () => serveApp(req, res))).catch(() => res.writeHead(400).end())
 }).listen(port, '0.0.0.0', () => console.log(`오늘뭐입지? http://localhost:${port}`))
