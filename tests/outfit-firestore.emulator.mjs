@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { deleteApp, initializeApp } from 'firebase/app'
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth, signInWithEmailAndPassword } from 'firebase/auth'
-import { connectFirestoreEmulator, deleteDoc, doc, getDocFromServer, getFirestore, setDoc, terminate, updateDoc } from 'firebase/firestore'
+import { connectFirestoreEmulator, deleteDoc, doc, getDocFromServer, getFirestore, serverTimestamp, setDoc, terminate, Timestamp, updateDoc, writeBatch } from 'firebase/firestore'
+import { withdrawAccount } from '../src/accountDeletion.ts'
 import { OutfitConflict, observeAccountOutfits, saveAccountOutfits } from '../src/outfit/outfitFirestore.ts'
 import { deleteRecordCommand } from '../src/outfit/outfitRecordCommand.ts'
 import { catalogDraft, invalidDrafts, photoAtLimit } from './fixtures/outfit-validation-cases.mjs'
@@ -13,7 +14,7 @@ const date = '2026-12-07'
 const empty = { outfits: [], records: {}, favorites: [] }
 const record = { title: '겨울 산책', style: 'daily', pieces: { top: ['니트', '네이비'] }, photo: '', outfitId: 'coat' }
 
-function createClient(label) {
+function createClient(label, mockUserToken) {
   const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST
   const firestoreHost = process.env.FIRESTORE_EMULATOR_HOST
   assert.ok(authHost && firestoreHost, 'Run with the Firebase Auth and Firestore emulators.')
@@ -22,7 +23,7 @@ function createClient(label) {
   const auth = getAuth(app)
   const db = getFirestore(app)
   connectAuthEmulator(auth, `http://${authHost}`, { disableWarnings: true })
-  connectFirestoreEmulator(db, host, Number(port))
+  connectFirestoreEmulator(db, host, Number(port), { mockUserToken })
   return { app, auth, db }
 }
 
@@ -139,5 +140,58 @@ test('owner writes enforce outfit and record shapes while preserving valid docum
   } finally {
     await terminate(owner.db)
     await deleteApp(owner.app)
+  }
+})
+
+test('withdrawal locks account writes in other sessions, clears multiple batches and deletes only the owner login', { timeout: 45_000 }, async () => {
+  const owner = createClient('withdrawal-owner')
+  const secondSession = createClient('withdrawal-second-session')
+  const other = createClient('withdrawal-other')
+  const clients = [owner, secondSession, other]
+  try {
+    const email = `withdrawal-${Date.now()}@example.test`
+    const { user } = await createUserWithEmailAndPassword(owner.auth, email, password)
+    const { user: otherUser } = await createUserWithEmailAndPassword(other.auth, 'other-' + email, password)
+    await signInWithEmailAndPassword(secondSession.auth, email, password)
+    const data = { title: '겨울 기록', style: 'daily', pieces: { top: ['니트', '네이비'] }, photo: '' }
+    const ownerOutfit = doc(owner.db, 'users', user.uid, 'outfits', 'coat')
+    const otherRecord = doc(other.db, 'users', otherUser.uid, 'records', date)
+    const lockPath = doc(owner.db, 'accountDeletions', user.uid)
+    const lock = {
+      startedAt: serverTimestamp(),
+      expiresAt: Timestamp.fromMillis(Date.now() + 3 * 60 * 60 * 1_000),
+    }
+    const dates = Array.from({ length: 101 }, (_, index) => new Date(Date.UTC(2026, 0, 1 + index)).toISOString().slice(0, 10))
+    const seed = writeBatch(owner.db)
+    for (const day of dates) seed.set(doc(owner.db, 'users', user.uid, 'records', day), data)
+    seed.set(ownerOutfit, { ...data, favorite: true, createdAt: 10 })
+    await seed.commit()
+    await setDoc(otherRecord, data)
+
+    const stale = createClient('withdrawal-stale-token', {
+      sub: user.uid, auth_time: Math.floor(Date.now() / 1_000) - 360,
+    })
+    clients.push(stale)
+    await assert.rejects(setDoc(doc(stale.db, 'accountDeletions', user.uid), lock), { code: 'permission-denied' })
+    await assert.rejects(setDoc(doc(other.db, 'accountDeletions', user.uid), lock), { code: 'permission-denied' })
+    await setDoc(lockPath, lock)
+    await assert.rejects(deleteDoc(lockPath), { code: 'permission-denied' })
+    const otherTabRecord = doc(secondSession.db, 'users', user.uid, 'records', '2026-12-10')
+    await assert.rejects(setDoc(otherTabRecord, data), { code: 'permission-denied' })
+
+    await withdrawAccount(owner.auth, owner.db, user)
+    assert.equal(owner.auth.currentUser, null)
+    await assert.rejects(signInWithEmailAndPassword(owner.auth, email, password))
+    // The other tab's pre-deletion token can still read the deletion result on the emulator.
+    const account = await observed(secondSession.db, user.uid, () => true)
+    assert.deepEqual(account, empty)
+    await assert.rejects(setDoc(otherTabRecord, data), { code: 'permission-denied' })
+    assert.deepEqual((await getDocFromServer(otherRecord)).data(), data)
+    assert.equal(other.auth.currentUser.uid, otherUser.uid)
+  } finally {
+    await Promise.all(clients.map(async ({ app, db }) => {
+      await terminate(db)
+      await deleteApp(app)
+    }))
   }
 })

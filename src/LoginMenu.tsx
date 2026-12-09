@@ -2,14 +2,21 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { signOut } from 'firebase/auth'
 import { UserRound, X } from 'lucide-react'
 import googleMark from './assets/google-mark.webp'
-import { loginDescription, loginErrorMessage, signInWithGoogle } from './auth'
-import { auth } from './firebase'
+import { withdrawAccount } from './accountDeletion'
+import { loginDescription, loginErrorMessage, reauthenticateWithGoogle, signInWithGoogle } from './auth'
+import { auth, firestore } from './firebase'
+import { clearPendingAction } from './outfit/pendingOutfitAction'
 import type { User } from 'firebase/auth'
 
 export default function LoginMenu({ user }: { user: User | null | undefined }) {
   const [mode, setMode] = useState<'hover' | 'click' | null>(null)
   const [signingOut, setSigningOut] = useState(false)
   const [notice, setNotice] = useState('')
+  const [deleting, setDeleting] = useState(false)
+  const [deletionNotice, setDeletionNotice] = useState('')
+  const confirmingDeletion = useRef<HTMLDialogElement>(null)
+  const deletionInProgress = useRef(false)
+  const deletionId = useId()
   const [failedPhoto, setFailedPhoto] = useState<string>()
   const menu = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -36,7 +43,7 @@ export default function LoginMenu({ user }: { user: User | null | undefined }) {
     }
 
     function dismissOnEscape(event: KeyboardEvent) {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (event.key !== 'Escape' || event.defaultPrevented || confirmingDeletion.current?.open) return
       event.preventDefault()
       close(panel.current?.contains(document.activeElement))
     }
@@ -50,7 +57,7 @@ export default function LoginMenu({ user }: { user: User | null | undefined }) {
   }, [close, mode])
 
   async function handleAccountAction() {
-    if (signingOut || user === undefined) return
+    if (signingOut || deletionInProgress.current || user === undefined) return
     const attempt = ++loginAttempt.current
     setNotice('')
     try {
@@ -69,6 +76,40 @@ export default function LoginMenu({ user }: { user: User | null | undefined }) {
     }
   }
 
+  function openDeletion() {
+    const dialog = confirmingDeletion.current
+    if (!dialog || dialog.open) return
+    setMode('click')
+    setDeletionNotice('')
+    dialog.showModal()
+    dialog.querySelector('button')?.focus()
+  }
+
+  async function handleDeletion() {
+    if (!auth || !firestore || !user || signingOut || deletionInProgress.current) return
+    deletionInProgress.current = true
+    setDeleting(true)
+    setDeletionNotice('')
+    let verified = false
+    try {
+      await reauthenticateWithGoogle(user)
+      verified = true
+      await withdrawAccount(auth, firestore, user)
+      clearPendingAction()
+      confirmingDeletion.current?.close()
+      setNotice('회원탈퇴가 완료됐어요.')
+      setMode('click')
+      trigger.current?.focus({ preventScroll: true })
+    } catch (error) {
+      setDeletionNotice(verified
+        ? '회원탈퇴를 완료하지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요.'
+        : loginErrorMessage(error))
+    } finally {
+      deletionInProgress.current = false
+      setDeleting(false)
+    }
+  }
+
   return (
     <div
       className="account-menu"
@@ -80,7 +121,7 @@ export default function LoginMenu({ user }: { user: User | null | undefined }) {
         if (event.pointerType === 'mouse' && mode === 'hover' && !panel.current?.contains(document.activeElement)) close()
       }}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) close()
+        if (!confirmingDeletion.current?.open && !event.currentTarget.contains(event.relatedTarget)) close()
       }}
     >
       <button
@@ -129,12 +170,27 @@ export default function LoginMenu({ user }: { user: User | null | undefined }) {
           )}
         </div>
         <button className="google-login" type="button" onClick={handleAccountAction}
-          disabled={signingOut || user === undefined} aria-busy={signingOut}>
+          disabled={signingOut || deleting || user === undefined} aria-busy={signingOut}>
           {!user && <img src={googleMark} width={17} height={17} alt="" />}
           {user ? '로그아웃' : 'Google 로그인'}
         </button>
+        {user && <button className="account-withdraw" type="button" onClick={openDeletion}
+          disabled={signingOut || deleting} aria-haspopup="dialog">회원탈퇴</button>}
         {notice && <p className="login-notice" role="status">{notice}</p>}
       </section>
+      <dialog className="outfit-dialog account-withdraw-dialog" ref={confirmingDeletion}
+        aria-labelledby={deletionId} aria-describedby={deletionId + '-description'}
+        onCancel={(event) => { if (deletionInProgress.current) event.preventDefault() }}>
+        <h2 id={deletionId}>회원탈퇴</h2>
+        <p id={deletionId + '-description'}>WON 계정과 저장한 코디, 즐겨찾기, 날짜별 기록이 삭제됩니다. 삭제한 데이터는 복구할 수 없어요. 계속하려면 현재 Google 계정으로 다시 인증해 주세요.</p>
+        <div className="outfit-confirm-actions">
+          <button type="button" disabled={deleting} onClick={() => confirmingDeletion.current?.close()}>취소</button>
+          <button type="button" className="account-withdraw-confirm" onClick={handleDeletion} disabled={deleting}>
+            {deleting ? '탈퇴 처리 중…' : '인증하고 탈퇴'}
+          </button>
+        </div>
+        {deletionNotice && <p className="account-withdraw-message" role="alert">{deletionNotice}</p>}
+      </dialog>
     </div>
   )
 }

@@ -215,6 +215,26 @@ a, button, select {
 .google-login:hover, .google-login:active { border-color: var(--accent); background: #f3f7ff; }
 .google-login img { flex: none; }
 
+.account-withdraw {
+  display: block;
+  min-height: 44px;
+  margin: .25rem auto 0;
+  padding: 0 .75rem;
+  border: 0;
+  border-radius: .5rem;
+  background: transparent;
+  color: #9b3439;
+  font-size: .875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.account-withdraw:hover { background: #fdf1f1; }
+.account-withdraw-dialog h2 { font-size: 1.25rem; }
+.account-withdraw-dialog p { margin-top: .5rem; color: var(--muted); }
+.account-withdraw-dialog .account-withdraw-confirm { border-color: #a63338; background: #a63338; color: white; }
+.account-withdraw-dialog .account-withdraw-message { color: #9b3439; }
+.account-withdraw:disabled, .account-withdraw-dialog button:disabled { opacity: .6; cursor: default; }
+
 .navigation a[aria-current='page'], .navigation a:active {
   color: var(--accent);
   background: var(--accent-soft);
