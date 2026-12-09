@@ -4,7 +4,11 @@ import { extname } from 'node:path'
 import { createWeatherMiddleware } from './weatherProxy.mjs'
 import { createNewsMiddleware } from './newsMiddleware.mjs'
 
-const newsMiddleware = createNewsMiddleware({ snapshotFile: process.env.NEWS_TRENDS_SNAPSHOT })
+const newsMiddleware = createNewsMiddleware({
+  naverClientId: process.env.NAVER_CLIENT_ID,
+  naverClientSecret: process.env.NAVER_CLIENT_SECRET,
+  snapshotFile: process.env.NEWS_TRENDS_SNAPSHOT,
+})
 const dist = new URL('../dist/', import.meta.url)
 const weatherMiddleware = createWeatherMiddleware({ serviceKey: process.env.KMA_SERVICE_KEY })
 const contentTypes = {

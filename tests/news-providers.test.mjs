@@ -1,0 +1,154 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createCompositeProvider, createGoogleProvider, createNaverProvider } from '../server/news/providers.mjs'
+import { createNewsMiddleware } from '../server/newsMiddleware.mjs'
+
+const date = 'Wed, 09 Dec 2026 09:00:00 +0900'
+const now = () => Date.parse(date)
+const item = (title, published = date, originallink = 'https://www.newsis.com/story') => ({ title, pubDate: published, originallink })
+const key = { naverClientId: 'fixture-id', naverClientSecret: 'fixture-secret' }
+const rss = '<rss><channel>' +
+  '<item><title>오래된 기사 - 매체</title><link>https://news.google.com/rss/a</link><source url="https://example.com/">매체</source><pubDate>Tue, 08 Dec 2026 09:00:00 +0900</pubDate></item>' +
+  '<item><title>새 기사 - 매체</title><link>https://news.google.com/rss/b</link><source url="https://example.com/">매체</source><pubDate>' + date + '</pubDate></item>' +
+  '<item><title>깨진 기사</title></item></channel></rss>'
+
+test('NAVER API HUB sends server credentials, decodes display text and preserves the returned order', async () => {
+  const naver = createNaverProvider({ ...key, now, fetchImpl: async (url, { headers }) => {
+    const address = new URL(url)
+    assert.equal(address.origin, 'https://naverapihub.apigw.ntruss.com')
+    assert.equal(address.pathname, '/search/v1/news')
+    assert.equal(address.searchParams.get('sort'), 'date')
+    assert.equal(address.searchParams.get('display'), '5')
+    assert.equal(address.searchParams.get('query'), '코스피 & 환율')
+    assert.deepEqual(headers, { 'X-NCP-APIGW-API-KEY-ID': key.naverClientId, 'X-NCP-APIGW-API-KEY': key.naverClientSecret })
+    return Response.json({ items: [
+      item('<b>첫 번째</b> &amp; 증시', 'Tue, 08 Dec 2026 09:00:00 +0900'),
+      item('오래된 기사', 'Tue, 01 Dec 2026 09:00:00 +0900'),
+      item('두 번째', date, 'https://markets.hankyung.com/story'),
+      item('세 번째', date, 'https://notnewsis.com/story'),
+      item('최근 7일 경계', 'Wed, 02 Dec 2026 09:00:00 +0900'),
+      item('여섯 번째'),
+    ] })
+  } })
+  const [result] = await naver.search('코스피 & 환율')
+  assert.equal(result.status, 'ok')
+  assert.deepEqual(result.items.map(entry => entry.title), ['첫 번째 & 증시', '두 번째', '세 번째', '최근 7일 경계'])
+  assert.deepEqual(result.items.map(entry => entry.source), ['뉴시스', '한국경제', 'notnewsis.com', '뉴시스'])
+  assert.equal(result.items[0].domain, 'newsis.com')
+  assert.equal(result.items[0].publishedAt, '2026-12-08T00:00:00.000Z')
+})
+
+test('Google RSS sorts by time, keeps the correct source and removes only its duplicate suffix', async () => {
+  const google = createGoogleProvider({ fetchImpl: async () => new Response(rss) })
+  const [result] = await google.search('코스피')
+  assert.equal(result.status, 'ok')
+  assert.deepEqual(result.items.map(({ title,domain }) => [title,domain]), [['새 기사','example.com'],['오래된 기사','example.com']])
+})
+
+test('Google keeps at most five items and resolves publisher domains without stripping a different suffix', async () => {
+  const entries = [
+    '<item><title>시장 기사 - www.hankyung.com</title><link>https://news.google.com/rss/0</link><source>www.hankyung.com</source></item>',
+    '<item><title>댓글 - 전망</title><link>https://newsis.com/rss/1</link><source>뉴시스</source></item>',
+    '<item><title>단독</title><link>https://news.google.com/rss/2</link><source url="https://other.example">other.example</source></item>',
+    '<item><title>결산</title><link>https://news.google.com/rss/3</link><source>보도자료</source></item>',
+    '<item><title>공시</title><link>https://other.example/rss/4</link></item>',
+    '<item><title>추가 기사</title><link>https://other.example/rss/5</link></item>',
+  ]
+  const google = createGoogleProvider({ fetchImpl: async () => new Response('<rss><channel>' + entries.join('') + '</channel></rss>') })
+  const [result] = await google.search('코스피')
+  assert.equal(result.status, 'ok')
+  assert.deepEqual(result.items.map(({ title, source }) => [title, source]), [
+    ['시장 기사', '한국경제'], ['댓글 - 전망', '뉴시스'], ['단독', 'other.example'], ['결산', '보도자료'], ['공시', 'other.example'],
+  ])
+})
+
+test('the Composite retains both groups, failure boundaries and repeated titles', async () => {
+  const naver = { id:'naver', search: async () => [{ id:'naver',status:'ok',items:[{ title:'same' }] }] }
+  const google = { id:'google', search: async () => [{ id:'google',status:'ok',items:[{ title:'same' }] }] }
+  const all = createCompositeProvider([naver, google])
+  assert.deepEqual((await all.search('q')).map(group => group.items.length), [1,1])
+  google.search = async () => { throw new Error('broken') }
+  assert.deepEqual((await all.search('q')).map(group => group.status), ['ok','failed'])
+  naver.search = async () => { throw new Error('broken') }
+  assert.deepEqual((await all.search('q')).map(group => group.status), ['failed','failed'])
+})
+
+test('the Composite starts both provider requests before either has returned', async () => {
+  const started = []
+  let finish
+  const pending = new Promise(resolve => { finish = resolve })
+  const all = createCompositeProvider(['naver', 'google'].map(id => ({
+    id,
+    async search(query) {
+      started.push([id, query])
+      await pending
+      return [{ id, status: 'ok', items: [] }]
+    },
+  })))
+  const results = all.search('코스피')
+  await new Promise(resolve => setImmediate(resolve))
+  const initialCalls = [...started]
+  finish()
+  assert.deepEqual(initialCalls, [['naver', '코스피'], ['google', '코스피']])
+  assert.deepEqual((await results).map(group => group.id), ['naver', 'google'])
+})
+
+function call(middleware, url, method = 'GET') {
+  return new Promise((resolve,reject) => {
+    const res = {
+      setHeader() {},
+      writeHead(code) { this.code = code },
+      end(text) { resolve({ code:this.code, body:JSON.parse(text) }) },
+    }
+    middleware({url,method},res,()=>reject(new Error('Unexpected fallthrough'))).catch(reject)
+  })
+}
+
+test('related news keeps the same contract for all and single-source retries', async () => {
+  const calls = []
+  let fail = true
+  const middleware = createNewsMiddleware({ ...key, fetchImpl: async url => {
+    const naver = url.includes('ntruss')
+    calls.push(naver ? 'naver' : 'google')
+    if (!naver && fail) return new Response('', { status:503 })
+    return naver ? Response.json({ items:[] }) : new Response(rss)
+  } })
+  const result = await call(middleware, '/api/news?q=%EC%BD%94%EC%8A%A4%ED%94%BC&source=all')
+  assert.equal(result.code,200)
+  assert.deepEqual(result.body.groups.map(group => group.status),['ok','failed'])
+  fail = false
+  const retry = await call(middleware, '/api/news?q=%EC%BD%94%EC%8A%A4%ED%94%BC&source=google')
+  assert.deepEqual(calls,['naver','google','google'])
+  assert.deepEqual(retry.body.groups.map(group => [group.id,group.status]),[['google','ok']])
+  assert.equal((await call(middleware,'/api/news?q=%20')).code,400)
+  assert.equal((await call(middleware,'/api/news?q='+ 'x'.repeat(121))).code,400)
+  assert.equal((await call(middleware,'/api/news?q=x&source=invalid')).code,400)
+})
+
+test('when both providers fail, each can be retried independently after another failure', async () => {
+  const calls = []
+  const failing = new Set(['naver', 'google'])
+  const middleware = createNewsMiddleware({ ...key, now, fetchImpl: async url => {
+    const id = url.includes('ntruss') ? 'naver' : 'google'
+    calls.push(id)
+    if (failing.has(id)) return new Response('', { status: 503 })
+    return id === 'naver' ? Response.json({ items: [item('네이버 기사')] }) : new Response(rss)
+  } })
+  const request = source => call(middleware, '/api/news?q=k&source=' + source)
+  assert.deepEqual((await request('all')).body.groups.map(group => group.status), ['failed', 'failed'])
+  assert.deepEqual((await request('naver')).body.groups, [{ id: 'naver', status: 'failed', items: [] }])
+  failing.delete('google')
+  assert.deepEqual((await request('google')).body.groups.map(group => [group.id, group.status, group.items.length]), [['google', 'ok', 2]])
+  failing.delete('naver')
+  assert.deepEqual((await request('naver')).body.groups.map(group => [group.id, group.status, group.items.length]), [['naver', 'ok', 1]])
+  assert.deepEqual(calls, ['naver', 'google', 'naver', 'google', 'naver'])
+})
+
+test('unset NAVER credentials stay distinct from network failure and never call NAVER', async () => {
+  const middleware = createNewsMiddleware({ fetchImpl: async url => {
+    assert(url.startsWith('https://news.google.com'))
+    return new Response('<rss><channel><title>empty</title></channel></rss>')
+  } })
+  const { body } = await call(middleware,'/api/news?q=x')
+  assert.deepEqual(body.groups.map(({ status,items }) => [status,items.length]),[['unconfigured',0],['ok',0]])
+})

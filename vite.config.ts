@@ -7,7 +7,11 @@ export default defineConfig(({ mode }) => {
   const { KMA_SERVICE_KEY } = loadEnv(mode, process.cwd(), 'KMA_')
   const weatherMiddleware = createWeatherMiddleware({ serviceKey: KMA_SERVICE_KEY })
 
-  const newsMiddleware = createNewsMiddleware()
+  const { NAVER_CLIENT_ID, NAVER_CLIENT_SECRET } = loadEnv(mode, process.cwd(), 'NAVER_')
+  const newsMiddleware = createNewsMiddleware({
+    naverClientId: NAVER_CLIENT_ID,
+    naverClientSecret: NAVER_CLIENT_SECRET,
+  })
 
   return {
     plugins: [
