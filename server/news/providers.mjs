@@ -26,6 +26,7 @@ export function createNaverProvider({ naverClientId, naverClientSecret, fetchImp
     url.search = new URLSearchParams({ query, display: String(limit), sort: 'date' })
     const payload = JSON.parse(await fetchText(fetchImpl, url.href, {
       redirect: 'error',
+      signal: AbortSignal.timeout(5_000),
       headers: { 'X-NCP-APIGW-API-KEY-ID': naverClientId, 'X-NCP-APIGW-API-KEY': naverClientSecret },
     }))
     if (!Array.isArray(payload.items)) throw new Error('Invalid NAVER response')
@@ -47,7 +48,7 @@ export function createGoogleProvider({ fetchImpl = fetch } = {}) {
   return provider('google', async query => {
     const url = new URL('https://news.google.com/rss/search')
     url.search = new URLSearchParams({ q: query, hl: 'ko', gl: 'KR', ceid: 'KR:ko' })
-    const xml = await fetchText(fetchImpl, url.href)
+    const xml = await fetchText(fetchImpl, url.href, { signal: AbortSignal.timeout(5_000) })
     return rssItems(xml).flatMap(entry => {
       const address = webAddress(valueText(entry.link))
       const title = valueText(entry.title)

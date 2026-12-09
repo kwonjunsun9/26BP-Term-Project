@@ -4,19 +4,46 @@ import { createHotIssues } from './news/hotIssues.mjs'
 import { CATEGORY_NAMES, SOURCES } from './news/publisherSettings.mjs'
 import { createCompositeProvider, createGoogleProvider, createNaverProvider } from './news/providers.mjs'
 import { createSearchInterest } from './news/searchInterest.mjs'
+import { protectLookup } from './news/lookupProtection.mjs'
 
 function respond(res, status, value) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
   res.end(JSON.stringify(value))
 }
 
+function protectedProvider(provider, now) {
+  const search = protectLookup(async query => (await provider.search(query))[0], {
+    ttl: 60_000,
+    now,
+    isFailure: group => group.status === 'failed',
+    onLimited: () => ({ id: provider.id, status: 'failed', items: [] }),
+  })
+  return {
+    id: provider.id,
+    async search(query) {
+      const { value, retryAfter } = await search(query)
+      return [retryAfter ? { ...value, retryAfter } : value]
+    },
+  }
+}
+
 export function createNewsMiddleware(options = {}) {
   const trends = createTrendsService(options)
   const publishers = createPublisherFeeds(options)
   const hotIssues = createHotIssues(publishers, options.now)
-  const naver = createNaverProvider(options)
-  const google = createGoogleProvider(options)
-  const searchInterest = createSearchInterest(options)
+  const now = options.now ?? Date.now
+  const naverConfigured = Boolean(options.naverClientId && options.naverClientSecret)
+  const naverProvider = createNaverProvider(options)
+  const naver = naverConfigured ? protectedProvider(naverProvider, now) : naverProvider
+  const google = protectedProvider(createGoogleProvider(options), now)
+  const fetchInterest = createSearchInterest(options)
+  const searchInterest = naverConfigured ? protectLookup(fetchInterest, {
+    ttl: 120_000,
+    now,
+    isFailure: result => result.state === 'unavailable',
+    onLimited: () => ({ state: 'unavailable', points: [] }),
+    cacheKey: (query, time) => Math.floor((time + 9 * 60 * 60 * 1_000) / 86_400_000) + ':' + query,
+  }) : async query => ({ value: await fetchInterest(query) })
   const providers = new Map([naver, google, createCompositeProvider([naver, google])].map(provider => [provider.id, provider]))
   return async (req, res, next) => {
     const { pathname, searchParams } = new URL(req.url, 'http://localhost')
@@ -48,8 +75,9 @@ export function createNewsMiddleware(options = {}) {
     const validQuery = queries.length === 1 && query && query.length <= 120
     if (pathname === '/api/search-interest') {
       if (!validQuery) return respond(res, 400, { error: 'invalid_interest_query' })
-      const result = await searchInterest(query)
-      return respond(res, result.state === 'unavailable' ? 502 : 200, result)
+      const { value, retryAfter, limited } = await searchInterest(query)
+      if (retryAfter) res.setHeader('Retry-After', String(retryAfter))
+      return respond(res, limited ? 429 : value.state === 'unavailable' ? 502 : 200, value)
     }
     const sources = searchParams.getAll('source')
     const source = sources[0] ?? 'all'
