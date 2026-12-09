@@ -229,7 +229,7 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
   fallbackAttempt: number
 }) {
   const id = useId()
-  const { store, save, ready, canWrite, readError, retry } = useOutfitStorage(uid)
+  const { store, save, ready, canWrite, message: connectionMessage, canRetry, retry } = useOutfitStorage(uid)
   const [todayTab, setTodayTab] = useState<OutfitTab>('daily')
   const [pickerTab, setPickerTab] = useState<OutfitTab>('daily')
   const [rounds, setRounds] = useState(() => ({ today: readOutfitRound('today'), picker: readOutfitRound('picker') }))
@@ -405,7 +405,7 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
       return
     }
     if (!canWrite) {
-      setStatus({ text: readError || '계정 저장소를 연결한 뒤 다시 저장해 주세요.', visible: true })
+      setStatus({ text: (canRetry && connectionMessage) || '계정 저장소를 연결한 뒤 다시 저장해 주세요.', visible: true })
       return
     }
     const previousOutfit = editor.source === 'record' ? store.records[editor.date]
@@ -757,8 +757,8 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
       <OutfitWeather district={district} current={weather.current} status={weather.status} tips={todayRecommendations.recommendation.tips} retry={weather.retry} />
       {!ready && (
         <div className="outfit-storage-notice">
-          <p role="status">{readError || '계정의 코디와 기록을 불러오는 중이에요.'}</p>
-          {readError && <button type="button" className="outfit-storage-action" onClick={retry}>다시 시도</button>}
+          <p role="status">{connectionMessage}</p>
+          {canRetry && <button type="button" className="outfit-storage-action" onClick={retry}>다시 시도</button>}
         </div>
       )}
       {renderList('today')}
