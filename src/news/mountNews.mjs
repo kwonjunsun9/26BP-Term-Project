@@ -454,7 +454,7 @@ export function mountNews(root) {
 
   function renderQuery(query) {
     root.querySelector('#page-title').textContent = query;
-    document.title = query + ' 관련 뉴스 · WON';
+    document.title = query + ' 관련 뉴스 · WOW';
     keywordValue.textContent = query;
     renderKeywordRank();
     queueMicrotask(() => {

@@ -73,7 +73,7 @@ a, button, select {
 
 .brand-wordmark {
   display: block;
-  width: 6.375rem;
+  width: 7.25rem;
   height: auto;
 }
 
@@ -242,7 +242,7 @@ a, button, select {
 
 @media (max-width: 35rem) {
   .header-inner { min-height: 4.1875rem; }
-  .brand-wordmark { width: 4.625rem; }
+  .brand-wordmark { width: 5.25rem; }
 }
 
 @media (pointer: coarse) {

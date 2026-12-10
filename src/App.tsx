@@ -3,7 +3,7 @@ import { ChevronDown, CloudSun, LocateFixed, Newspaper, Shirt } from 'lucide-rea
 import { onAuthStateChanged } from 'firebase/auth'
 import type { User } from 'firebase/auth'
 import { findAdministrativeDistrict } from './administrativeDistrict'
-import wonWordmark from './assets/won-wordmark.webp'
+import wordmark from './assets/wow-wordmark.webp'
 import LoginMenu from './LoginMenu'
 import { auth } from './firebase'
 import OutfitDate from './outfit/OutfitDate'
@@ -199,8 +199,8 @@ export default function App() {
     <>
       <header className="app-header">
         <div className="header-inner container">
-          <a className="brand" href="#weather" aria-label="WON" lang="en" translate="no">
-            <img className="brand-wordmark" src={wonWordmark} width={696} height={258} alt="" />
+          <a className="brand" href="#weather" aria-label="WOW" lang="en" translate="no">
+            <img className="brand-wordmark" src={wordmark} width={793} height={258} alt="" />
           </a>
           <div className="header-actions">
             <nav className="navigation" aria-label="주 메뉴">

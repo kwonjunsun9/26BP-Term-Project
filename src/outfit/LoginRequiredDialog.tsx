@@ -1,7 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import googleMark from '../assets/google-mark.webp'
-import wonWordmark from '../assets/won-wordmark.webp'
+import wordmark from '../assets/wow-wordmark.webp'
 import { loginDescription, loginErrorMessage, signInWithGoogle } from '../auth'
 import { clearPendingAction, savePendingAction } from './pendingOutfitAction'
 import type { PendingOutfitAction } from './pendingOutfitAction'
@@ -57,7 +57,7 @@ export default function LoginRequiredDialog({ action, onCancel, onLogin }: {
       <button className="outfit-login-close" type="button" aria-label="로그인 창 닫기" onClick={dismiss}>
         <X size={20} aria-hidden="true" />
       </button>
-      <img className="outfit-login-logo" src={wonWordmark} width={696} height={258} alt="WON" />
+      <img className="outfit-login-logo" src={wordmark} width={793} height={258} alt="WOW" />
       <h2 id={id} tabIndex={-1} ref={heading}>로그인</h2>
       <p className="login-description" id={id + '-description'}>
         {loginDescription.map((line) => <span key={line}>{line}</span>)}

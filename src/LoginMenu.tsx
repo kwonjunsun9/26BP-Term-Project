@@ -182,7 +182,7 @@ export default function LoginMenu({ user }: { user: User | null | undefined }) {
         aria-labelledby={deletionId} aria-describedby={deletionId + '-description'}
         onCancel={(event) => { if (deletionInProgress.current) event.preventDefault() }}>
         <h2 id={deletionId}>회원탈퇴</h2>
-        <p id={deletionId + '-description'}>WON 계정과 저장한 코디, 즐겨찾기, 날짜별 기록이 삭제됩니다. 삭제한 데이터는 복구할 수 없어요. 계속하려면 현재 Google 계정으로 다시 인증해 주세요.</p>
+        <p id={deletionId + '-description'}>WOW 계정과 저장한 코디, 즐겨찾기, 날짜별 기록이 삭제됩니다. 삭제한 데이터는 복구할 수 없어요. 계속하려면 현재 Google 계정으로 다시 인증해 주세요.</p>
         <div className="outfit-confirm-actions">
           <button type="button" disabled={deleting} onClick={() => confirmingDeletion.current?.close()}>취소</button>
           <button type="button" className="account-withdraw-confirm" onClick={handleDeletion} disabled={deleting}>

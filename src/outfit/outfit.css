@@ -662,7 +662,7 @@
   cursor: pointer;
 }
 .outfit-login-close:hover { background: #f0f4fa; color: var(--ink); }
-.outfit-login-logo { display: block; width: 4.75rem; height: auto; margin: 0 auto 3.0625rem; }
+.outfit-login-logo { display: block; width: 5.4375rem; height: auto; margin: 0 auto 3.0625rem; }
 .outfit-login-dialog h2 { font-size: 1.75rem; line-height: 1.28; letter-spacing: -.05em; outline: none; }
 .outfit-login-dialog :is(.login-description, .login-notice) { font-size: .9375rem; }
 .outfit-login-dialog .login-description {
@@ -685,7 +685,7 @@
 
 @media (max-width: 37.5rem) {
   .outfit-dialog.outfit-login-dialog { padding: 1.5rem 1.4375rem 1.6875rem; }
-  .outfit-login-logo { width: 4.3125rem; margin-bottom: 2.5625rem; }
+  .outfit-login-logo { width: 4.9375rem; margin-bottom: 2.5625rem; }
   .outfit-login-dialog h2 { font-size: 1.625rem; }
   .outfit-login-dialog :is(.login-description, .login-notice) { font-size: .8125rem; }
   .outfit-login-dialog .login-description { margin-bottom: 1.4375rem; }
