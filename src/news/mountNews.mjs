@@ -467,6 +467,7 @@ export function mountNews(root) {
     const { keyword, movement, difference } = entry;
     const option = addElement(parent, 'a', 'trend-option');
     option.href = detailUrl(keyword).href;
+    option.draggable = false;
     option.dataset.keyword = keyword;
     addElement(option, 'span', 'rank', entry.rank ? String(rank) : '');
     addElement(option, 'span', 'term', keyword);
@@ -481,9 +482,14 @@ export function mountNews(root) {
     return option;
   }
 
+  function appendTrendRows(list, page) {
+    const offset = page * perPage;
+    return trends.slice(offset, offset + perPage).map((entry, index) =>
+      createTrendLink(addElement(list, 'li'), entry, offset + index + 1));
+  }
+
   function renderTrendPage({ update = false, direction = 0 } = {}) {
-    const offset = currentPage * perPage;
-    const end = Math.min(offset + perPage, trends.length);
+    resetTrendSwipe();
     const previousRows = Array.from(trendList.querySelectorAll('.trend-option'));
     const focusedKeyword = previousRows.find(row => row === root.activeElement)?.dataset.keyword;
     const animateUpdate = update && !reducedMotion.matches && !trendBody.inert && previousRows.length;
@@ -498,8 +504,7 @@ export function mountNews(root) {
     trendList.classList.toggle('swipeable', !pagination.hidden);
     trendList.replaceChildren();
 
-    const rows = trends.slice(offset, end).map((entry, index) =>
-      createTrendLink(addElement(trendList, 'li'), entry, offset + index + 1));
+    const rows = appendTrendRows(trendList, currentPage);
 
     if (focusedKeyword) {
       const focused = rows.find(row => row.dataset.keyword === focusedKeyword);
@@ -554,6 +559,7 @@ export function mountNews(root) {
   }
 
   function setTrendExpanded(expanded, animate) {
+    if (!expanded) resetTrendSwipe();
     const startHeight = trendBody.getBoundingClientRect().height;
     const opacity = getComputedStyle(trendBody).opacity;
     disclosureAnimation?.cancel();
@@ -585,64 +591,129 @@ export function mountNews(root) {
     };
   }
 
-  function showTrendPage(index, animate = true) {
+  function showTrendPage(index, direction) {
     if (index === currentPage || index < 0 || index * perPage >= trends.length) return;
-    const direction = index - currentPage;
     currentPage = index;
-    renderTrendPage({ direction: animate ? direction : 0 });
+    renderTrendPage({ direction });
   }
 
   function initTrendSwipe() {
     let swipe;
     let suppressClick = false;
+    let wheelDistance = 0;
+    let lastWheelAt = -Infinity;
+
+    function reset() {
+      const active = swipe;
+      swipe = undefined;
+      active?.animation?.cancel();
+      active?.preview?.remove();
+      trendList.style.removeProperty('transform');
+    }
+
+    function finish(changePage) {
+      const active = swipe;
+      active.id = null;
+      const end = changePage ? active.direction * active.width : 0;
+      const commit = () => {
+        if (swipe !== active) return;
+        if (changePage) showTrendPage(active.page, 0);
+        else reset();
+      };
+      if (reducedMotion.matches || active.distance === end) {
+        commit();
+        return;
+      }
+      const options = { duration: 160, easing: easeOut, fill: 'forwards' };
+      active.animation = trendList.animate([
+        { transform: 'translateX(' + active.distance + 'px)' },
+        { transform: 'translateX(' + end + 'px)' },
+      ], options);
+      active.preview.animate([
+        { transform: 'translateX(' + (active.distance - active.direction * active.width) + 'px)' },
+        { transform: 'translateX(' + (end - active.direction * active.width) + 'px)' },
+      ], options);
+      active.animation.onfinish = commit;
+    }
 
     trendList.addEventListener('pointerdown', event => {
       if (!event.isPrimary || event.button !== 0) return;
+      reset();
       suppressClick = false;
-      if (trends.length <= perPage) return;
-      swipe = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      if (pagination.hidden) return;
+      swipe = {
+        id: event.pointerId, x: event.clientX, y: event.clientY,
+        width: trendList.clientWidth, direction: currentPage === 0 ? -1 : 1,
+        page: currentPage === 0 ? 1 : 0, distance: 0,
+      };
     });
-    trendList.addEventListener('pointermove', event => {
-      if (swipe?.id !== event.pointerId) return;
-      const horizontal = Math.abs(event.clientX - swipe.x);
-      const vertical = Math.abs(event.clientY - swipe.y);
-      if (Math.max(horizontal, vertical) < 10) return;
-      if (vertical >= horizontal && !suppressClick) {
-        swipe = undefined;
-      } else if (!suppressClick) {
+    function moveTrendSwipe(x, y) {
+      const horizontal = (x - swipe.x) * swipe.direction;
+      const vertical = Math.abs(y - swipe.y);
+      if (!suppressClick) {
+        if (Math.max(Math.abs(horizontal), vertical) < 10) return;
+        if (vertical >= Math.abs(horizontal)) {
+          reset();
+          return;
+        }
         suppressClick = true;
-        trendList.setPointerCapture(event.pointerId);
       }
-    });
-    trendList.addEventListener('pointerup', event => {
+      if (!swipe.preview && horizontal > 0) {
+        pageAnimation?.cancel();
+        swipe.preview = document.createElement('ol');
+        swipe.preview.className = 'trend-list trend-list-preview';
+        swipe.preview.setAttribute('aria-hidden', 'true');
+        swipe.preview.inert = true;
+        appendTrendRows(swipe.preview, swipe.page);
+        trendList.after(swipe.preview);
+      }
+      if (!swipe.preview) return;
+      swipe.distance = swipe.direction * Math.min(swipe.width, Math.max(0, horizontal));
+      trendList.style.transform = 'translateX(' + swipe.distance + 'px)';
+      swipe.preview.style.transform = 'translateX(' + (swipe.distance - swipe.direction * swipe.width) + 'px)';
+    }
+    window.addEventListener('pointermove', event => {
       if (swipe?.id !== event.pointerId) return;
-      const horizontal = event.clientX - swipe.x;
-      const vertical = event.clientY - swipe.y;
-      swipe = undefined;
-      const threshold = Math.min(64, Math.max(36, trendList.clientWidth * .12));
-      if (suppressClick && Math.abs(horizontal) >= threshold && Math.abs(horizontal) > Math.abs(vertical)) {
-        showTrendPage(currentPage + (horizontal < 0 ? 1 : -1));
-      }
-    });
-    trendList.addEventListener('pointercancel', event => {
-      if (swipe?.id === event.pointerId) swipe = undefined;
-    });
-    trendList.addEventListener('dragstart', event => {
-      if (swipe) event.preventDefault();
-    });
+      if (event.pointerType === 'mouse' && !(event.buttons & 1)) return reset();
+      moveTrendSwipe(event.clientX, event.clientY);
+      if (event.pointerType === 'mouse' && suppressClick) event.preventDefault();
+    }, { capture: true, signal });
+    window.addEventListener('pointerup', event => {
+      if (swipe?.id !== event.pointerId) return;
+      if (event.pointerType === 'mouse') moveTrendSwipe(event.clientX, event.clientY);
+      if (!swipe?.preview) return reset();
+      const threshold = Math.min(64, Math.max(32, swipe.width * .12));
+      finish(Math.abs(swipe.distance) >= threshold);
+    }, { capture: true, signal });
+    window.addEventListener('pointercancel', event => {
+      if (swipe?.id === event.pointerId) reset();
+    }, { signal });
+    trendList.addEventListener('wheel', event => {
+      if (pagination.hidden || event.ctrlKey || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+      const offset = event.deltaX * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? trendList.clientWidth : 1);
+      const step = offset > 0 ? 1 : -1;
+      if (currentPage + step < 0 || currentPage + step >= pages.length) return;
+      event.preventDefault();
+      if (event.timeStamp - lastWheelAt > 160 || Math.sign(wheelDistance) !== Math.sign(offset)) wheelDistance = 0;
+      lastWheelAt = event.timeStamp;
+      wheelDistance += offset;
+      if (Math.abs(wheelDistance) < 36) return;
+      wheelDistance = 0;
+      showTrendPage(currentPage + step, step);
+    }, { passive: false });
     trendList.addEventListener('click', event => {
       if (!suppressClick || !event.detail) return;
       event.preventDefault();
       event.stopPropagation();
     }, { capture: true });
+    return reset;
   }
 
   function initTrendControls() {
     trendToggle.addEventListener('click', event =>
       setTrendExpanded(trendToggle.getAttribute('aria-expanded') === 'false', event.detail > 0));
     pages.forEach((button, index) => button.addEventListener('click', event =>
-      showTrendPage(index, event.detail > 0)));
-    initTrendSwipe();
+      showTrendPage(index, event.detail > 0 ? index - currentPage : 0)));
     repeat(() => {
       if (trendCompact.hidden || document.hidden || reducedMotion.matches
         || trendCompact.contains(root.activeElement) || (hoverPointer.matches && ticker.matches(':hover'))) return;
@@ -740,6 +811,7 @@ export function mountNews(root) {
     icon.width = 22;
     icon.height = 22;
     if (showName) icon.title = publishersById.get(publisher).name;
+    return icon;
   }
 
   function openHotIssue(issue) {
@@ -948,7 +1020,7 @@ export function mountNews(root) {
   for (const option of publishersById.values()) {
     const button = document.createElement('button');
     button.className = 'press-tab';
-    addPublisherIcon(button, option.id);
+    addPublisherIcon(button, option.id).draggable = false;
     addElement(button, 'span', '', option.name);
     button.type = 'button';
     button.id = 'press-tab-' + option.id;
@@ -971,8 +1043,13 @@ export function mountNews(root) {
   }
 
   function updatePressScrollButtons() {
-    pressScrollPrev.disabled = pressTabs.scrollLeft <= 1;
-    pressScrollNext.disabled = pressTabs.scrollLeft + pressTabs.clientWidth >= pressTabs.scrollWidth - 1;
+    const viewport = pressTabs.getBoundingClientRect();
+    const firstLeft = pressTabs.firstElementChild?.getBoundingClientRect().left ?? viewport.left;
+    const lastRight = pressTabs.lastElementChild?.getBoundingClientRect().right ?? viewport.right;
+    const edgeTolerance = 1;
+    const hasOverflow = lastRight - firstLeft > pressTabs.parentElement.getBoundingClientRect().width + edgeTolerance;
+    pressScrollPrev.disabled = !hasOverflow || firstLeft >= viewport.left - edgeTolerance;
+    pressScrollNext.disabled = !hasOverflow || lastRight <= viewport.right + edgeTolerance;
   }
 
   function scrollPressToEdge(towardEnd) {
@@ -986,39 +1063,55 @@ export function mountNews(root) {
 
   pressScrollPrev.addEventListener('click', () => scrollPressToEdge(false));
   pressScrollNext.addEventListener('click', () => scrollPressToEdge(true));
-  pressTabs.addEventListener('scroll', updatePressScrollButtons, { passive: true });
-  const resizeObserver = new ResizeObserver(updatePressScrollButtons);
+  let pressScrollFrame;
+  function schedulePressScrollButtons() {
+    if (pressScrollFrame !== undefined) return;
+    pressScrollFrame = requestAnimationFrame(() => {
+      pressScrollFrame = undefined;
+      updatePressScrollButtons();
+    });
+  }
+  pressTabs.addEventListener('scroll', schedulePressScrollButtons, { passive: true });
+  const resizeObserver = new ResizeObserver(schedulePressScrollButtons);
   resizeObserver.observe(pressTabs);
 
   let pressDrag;
-  let suppressPressClick = false;
+  let draggingPress = false;
   pressTabs.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0) return;
-    suppressPressClick = false;
-    if (event.pointerType !== 'mouse' || pressTabs.scrollWidth <= pressTabs.clientWidth) return;
-    pressDrag = { id: event.pointerId, x: event.clientX, left: pressTabs.scrollLeft };
+    draggingPress = false;
+    if (event.pointerType === 'mouse' && pressTabs.scrollWidth > pressTabs.clientWidth) {
+      pressDrag = { id: event.pointerId, x: event.clientX, left: pressTabs.scrollLeft };
+    }
   });
-  pressTabs.addEventListener('pointermove', event => {
-    if (pressDrag?.id !== event.pointerId || !(event.buttons & 1)) return;
-    const distance = event.clientX - pressDrag.x;
-    if (!suppressPressClick) {
+  function movePressDrag(x) {
+    const distance = x - pressDrag.x;
+    if (!draggingPress) {
       if (Math.abs(distance) < 6) return;
-      suppressPressClick = true;
-      pressTabs.setPointerCapture(event.pointerId);
+      draggingPress = true;
       pressTabs.classList.add('is-dragging');
     }
     pressTabs.scrollLeft = pressDrag.left - distance;
-  });
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    pressTabs.addEventListener(type, event => {
-      if (pressDrag?.id !== event.pointerId) return;
-      pressDrag = undefined;
-      pressTabs.classList.remove('is-dragging');
-    });
   }
-  pressTabs.addEventListener('dragstart', event => event.preventDefault());
+  function endPressDrag() {
+    pressDrag = undefined;
+    pressTabs.classList.remove('is-dragging');
+  }
+  window.addEventListener('pointermove', event => {
+    if (pressDrag?.id !== event.pointerId) return;
+    if (!(event.buttons & 1)) return endPressDrag();
+    movePressDrag(event.clientX);
+    if (draggingPress) event.preventDefault();
+  }, { capture: true, signal });
+  for (const type of ['pointerup', 'pointercancel']) {
+    window.addEventListener(type, event => {
+      if (pressDrag?.id !== event.pointerId) return;
+      if (type === 'pointerup') movePressDrag(event.clientX);
+      endPressDrag();
+    }, { capture: true, signal });
+  }
   pressTabs.addEventListener('click', event => {
-    if (!suppressPressClick || !event.detail) return;
+    if (!draggingPress || !event.detail) return;
     event.preventDefault();
     event.stopPropagation();
   }, { capture: true });
@@ -1287,6 +1380,7 @@ export function mountNews(root) {
     pressTabs.children[next].focus();
   });
 
+  const resetTrendSwipe = initTrendSwipe();
   initTrendControls();
   showTrendNotice('인기 검색어를 불러오는 중…');
   renderTrendPage();
@@ -1313,6 +1407,7 @@ export function mountNews(root) {
     lifecycle.abort();
     intervals.forEach(id => window.clearInterval(id));
     resizeObserver.disconnect();
+    if (pressScrollFrame !== undefined) cancelAnimationFrame(pressScrollFrame);
     if (orderDrag) cancelAnimationFrame(orderDrag.frame);
     root.replaceChildren();
     document.title = previousTitle;
