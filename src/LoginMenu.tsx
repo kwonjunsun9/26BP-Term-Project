@@ -69,7 +69,7 @@ export default function LoginMenu({ user }: { user: User | null | undefined }) {
         await signInWithGoogle()
       }
     } catch (error) {
-      if (user) setNotice('로그아웃하지 못했어요. 다시 시도해 주세요.')
+      if (user) setNotice('로그아웃하지 못했습니다. 다시 시도해 주세요.')
       else if (attempt === loginAttempt.current) setNotice(loginErrorMessage(error))
     } finally {
       if (user && auth) setSigningOut(false)
@@ -102,7 +102,7 @@ export default function LoginMenu({ user }: { user: User | null | undefined }) {
       trigger.current?.focus({ preventScroll: true })
     } catch (error) {
       setDeletionNotice(verified
-        ? '회원탈퇴를 완료하지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요.'
+        ? '회원탈퇴를 완료하지 못했습니다. 연결을 확인한 뒤 다시 시도해 주세요.'
         : loginErrorMessage(error))
     } finally {
       deletionInProgress.current = false

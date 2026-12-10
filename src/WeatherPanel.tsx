@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import type { ComponentProps } from 'react'
+import type { ComponentProps, Dispatch, SetStateAction } from 'react'
 import { ChevronLeft, ChevronRight, Info, Navigation2, Umbrella, X } from 'lucide-react'
+import RetryButton from './RetryButton'
 import { fetchCurrentWeather, fetchWeatherForecast, isDaylight } from './weather'
 import type { CurrentWeather, DustReading, HourlyForecastPoint, WeatherForecast, WeatherPosition, WeatherSky } from './weather'
 import WeatherScene from './WeatherScene'
-import { getWeatherOutingTip } from './outfit/recommendation'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 
 const sunColor = 'var(--weather-sun-icon, #c98218)'
@@ -97,19 +97,54 @@ function WeatherInfoButton(props: Pick<
   )
 }
 
+// 마우스를 올리면 안내를 열고, 내리면 닫습니다(마우스일 때만). 터치·키보드는 눌러서 엽니다.
+// 아이콘과 안내 사이 작은 틈을 지나가는 동안 닫히지 않도록 잠깐 기다렸다가 닫습니다.
+function useHoverOpen(setIsOpen: Dispatch<SetStateAction<boolean>>) {
+  const timer = useRef<number | undefined>(undefined)
+  const hovered = useRef(false)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  return {
+    hovered,
+    handlers: {
+      onPointerEnter(event: ReactPointerEvent) {
+        if (event.pointerType !== 'mouse') return
+        window.clearTimeout(timer.current)
+        hovered.current = true
+        setIsOpen(true)
+      },
+      onPointerLeave(event: ReactPointerEvent) {
+        if (event.pointerType !== 'mouse' || !hovered.current) return
+        timer.current = window.setTimeout(() => {
+          hovered.current = false
+          setIsOpen(false)
+        }, 120)
+      },
+    },
+    // 마우스로 열린 상태에서 누르면 닫지 않고 고정합니다(마우스를 내려도 열려 있음).
+    toggle() {
+      if (hovered.current) {
+        hovered.current = false
+        return
+      }
+      setIsOpen((open) => !open)
+    },
+  }
+}
+
 function ForecastInfo({ kind, sources, currentTime }: {
   kind: 'hourly' | 'weekly'
   sources: WeatherForecast['sources']
   currentTime: Date
 }) {
   const [isOpen, setIsOpen] = useState(false)
+  const hover = useHoverOpen(setIsOpen)
   const guideId = useId()
   const buttonRef = useRef<HTMLButtonElement>(null)
   const guideRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
-    if (isOpen) guideRef.current?.scrollIntoView({ block: 'nearest' })
-  }, [isOpen])
+    if (isOpen && !hover.hovered.current) guideRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [isOpen, hover.hovered])
 
   function closeGuide() {
     setIsOpen(false)
@@ -117,7 +152,7 @@ function ForecastInfo({ kind, sources, currentTime }: {
   }
 
   return (
-    <div className="forecast-info" onKeyDown={(event) => {
+    <div className="forecast-info" {...hover.handlers} onKeyDown={(event) => {
       if (isOpen && event.key === 'Escape') {
         event.preventDefault()
         closeGuide()
@@ -128,9 +163,9 @@ function ForecastInfo({ kind, sources, currentTime }: {
         aria-label="날씨 아이콘과 출처 안내"
         aria-expanded={isOpen}
         aria-controls={guideId}
-        onClick={() => setIsOpen((open) => !open)}
+        onClick={hover.toggle}
       />
-      <section id={guideId} className="forecast-icon-guide" ref={guideRef} aria-labelledby={`${guideId}-title`} hidden={!isOpen}>
+      <section id={guideId} className="forecast-icon-guide info-fade" ref={guideRef} aria-labelledby={`${guideId}-title`} data-open={isOpen || undefined}>
         <div className="forecast-icon-guide-heading">
           <h3 id={`${guideId}-title`}>날씨 아이콘</h3>
           <span>기온 단위 (°C)</span>
@@ -305,8 +340,8 @@ function WeeklyForecast({ forecast, currentTime, onRetry }: {
       </div>
       {(!forecast.sources.land || !forecast.sources.temperature) && (
         <div className="forecast-notice">
-          <p>중기예보 일부를 불러오지 못했어요.</p>
-          <button className="weather-retry" type="button" onClick={onRetry}>예보 다시 시도</button>
+          <p>주간 예보를 불러오지 못했습니다.</p>
+          <RetryButton label="주간 예보 다시 시도" onRetry={onRetry} />
         </div>
       )}
       <div className="weekly-forecast-column-headings" aria-hidden="true">
@@ -382,6 +417,7 @@ function WeatherSourceInfo({ observedAt, forecastAt, airQuality, currentTime }: 
   CurrentWeather, 'observedAt' | 'forecastAt' | 'airQuality'
 > & { currentTime: Date }) {
   const [isOpen, setIsOpen] = useState(false)
+  const hover = useHoverOpen(setIsOpen)
   const popupId = useId()
   const sourceRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -408,19 +444,19 @@ function WeatherSourceInfo({ observedAt, forecastAt, airQuality, currentTime }: 
   }, [isOpen])
 
   return (
-    <div className="weather-source-info" ref={sourceRef}>
+    <div className="weather-source-info" ref={sourceRef} {...hover.handlers}>
       <WeatherInfoButton
         ref={buttonRef}
         aria-label="데이터 출처"
         aria-controls={popupId}
         aria-expanded={isOpen}
-        onClick={() => setIsOpen((open) => !open)}
+        onClick={hover.toggle}
       />
       <section
         id={popupId}
-        className="weather-source-popup"
+        className="weather-source-popup info-fade"
         aria-labelledby={`${popupId}-title`}
-        hidden={!isOpen}
+        data-open={isOpen || undefined}
       >
         <h3 id={`${popupId}-title`}>데이터 출처</h3>
         <dl>
@@ -444,6 +480,17 @@ function WeatherSourceInfo({ observedAt, forecastAt, airQuality, currentTime }: 
               </dd>
             </div>
           )}
+          {/* 행정동 경계 출처(원래 화면 맨 아래에 있던 줄) */}
+          <div>
+            <dt>
+              행정동 경계 <a href="https://sgis.kostat.go.kr/" target="_blank" rel="noopener noreferrer">SGIS</a> (공공누리 제1유형)
+            </dt>
+            <dd>
+              <a href="https://github.com/vuski/admdongkor" target="_blank" rel="noopener noreferrer">vuski/admdongkor</a>
+              {' · '}
+              <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>
+            </dd>
+          </div>
         </dl>
       </section>
     </div>
@@ -479,14 +526,25 @@ function CurrentWeatherCard({ position, currentTime }: { position: WeatherPositi
   }
 
   if (state.status === 'loading') {
-    return <p className="weather-summary weather-status" role="status">날씨를 불러오는 중이에요.</p>
+    // 불러오는 동안 실제 카드 모양의 회색 막대(스켈레톤)를 보여 줍니다.
+    return (
+      <div className="weather-overview" aria-busy="true">
+        <p className="sr-only" role="status">날씨를 불러오는 중이에요.</p>
+        <div className="weather-summary weather-skeleton" aria-hidden="true">
+          <i className="skeleton-bar" /><i className="skeleton-bar" /><i className="skeleton-bar" /><i className="skeleton-bar" />
+        </div>
+        <div className="weather-metrics-card weather-skeleton-metrics" aria-hidden="true">
+          {[0, 1, 2, 3, 4].map((row) => <span key={row}><i className="skeleton-bar" /><i className="skeleton-bar" /></span>)}
+        </div>
+      </div>
+    )
   }
 
   if (state.status === 'error') {
     return (
-      <div className="weather-summary weather-status">
-        <p role="alert">현재 날씨를 불러오지 못했어요.</p>
-        <button className="weather-retry" type="button" onClick={retryWeather}>다시 시도</button>
+      <div className="weather-summary error-state">
+        <p role="alert">현재 날씨를 불러오지 못했습니다.</p>
+        <RetryButton label="현재 날씨 다시 시도" onRetry={retryWeather} />
       </div>
     )
   }
@@ -503,14 +561,9 @@ function CurrentWeatherCard({ position, currentTime }: { position: WeatherPositi
   const weatherLabel = currentSky === 'sunny' || currentSky === 'clearNight'
     ? '맑음'
     : currentSky ? weatherIcons[currentSky].label : '날씨 상태 미제공'
-  const [summary, ...advice] = getWeatherOutingTip(weather).split(/(?<=[.!?]) /)
 
   return (
     <>
-      <p className="weather-comment">
-        <strong>{summary}</strong>{' '}
-        {advice.length > 0 && <span>{advice.join(' ')}</span>}
-      </p>
       <div className="weather-overview">
         <div className="weather-summary" data-sky={currentSky ?? undefined}>
           {currentSky && <WeatherScene key={currentSky} sky={currentSky} />}
@@ -769,8 +822,9 @@ function HourlyForecast({ forecast, position, currentTime }: {
                 <svg viewBox={`0 0 ${hourly.length * graphColumnWidth} ${graphHeight}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
                   <defs>
                     <linearGradient id="hourly-temperature-fill" x2="0" y2={graphHeight} gradientUnits="userSpaceOnUse">
-                      <stop offset="45%" stopColor="#c4e4fa" />
-                      <stop offset="100%" stopColor="#e9f6ff" stopOpacity="0" />
+                      {/* 시간별 기온 그래프 면: 포인트 색(Serenity) 계열 */}
+                      <stop offset="45%" stopColor="#cdd8ec" />
+                      <stop offset="100%" stopColor="#eef2f9" stopOpacity="0" />
                     </linearGradient>
                   </defs>
                   {areas.map((area) => <path key={area} d={area} fill="url(#hourly-temperature-fill)" />)}
@@ -872,16 +926,28 @@ function ForecastSections({ position, currentTime }: { position: WeatherPosition
 
   return (
     <section className="weather-forecast" aria-labelledby="forecast-status-title">
-      <h2 id="forecast-status-title">시간별·주간 예보</h2>
+      <h2 id="forecast-status-title" className={state.status === 'error' ? undefined : 'sr-only'}>시간별·주간 예보</h2>
       {state.status === 'error' ? (
-        <div className="forecast-notice">
-          <p role="alert">예보를 불러오지 못했어요.</p>
-          <button className="weather-retry" type="button" onClick={() => {
+        <div className="error-state">
+          <p role="alert">예보를 불러오지 못했습니다.</p>
+          <RetryButton label="예보 다시 시도" onRetry={() => {
             setState({ status: 'loading' })
             retryForecast()
-          }}>예보 다시 시도</button>
+          }} />
         </div>
-      ) : <p className="forecast-notice" role="status">예보를 불러오고 있어요.</p>}
+      ) : (
+        <>
+          <p className="sr-only" role="status">예보를 불러오고 있어요.</p>
+          <div className="forecast-skeleton" aria-hidden="true">
+            <i className="skeleton-bar" />
+            <div className="forecast-skeleton-hours">
+              {Array.from({ length: 8 }, (_, hour) => (
+                <span key={hour}><i className="skeleton-bar" /><i className="skeleton-bar" /><i className="skeleton-bar" /></span>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
     </section>
   )
 }

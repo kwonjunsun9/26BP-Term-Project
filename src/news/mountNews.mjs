@@ -85,14 +85,56 @@ export function mountNews(root) {
     return element;
   }
 
+  // 불러오는 동안 회색 막대(스켈레톤)를 보여 줍니다. 화면 읽기 프로그램에는 안내 문장을 읽어 줍니다.
+  function showSkeleton(parent, count, label) {
+    const list = addElement(parent, 'div', 'skeleton-list');
+    list.setAttribute('aria-hidden', 'true');
+    for (let index = 0; index < count; index += 1) {
+      const row = addElement(list, 'span', 'skeleton-row');
+      addElement(row, 'i');
+      addElement(row, 'i');
+    }
+    if (label) addElement(parent, 'p', 'visually-hidden', label).setAttribute('role', 'status');
+  }
+
+  // 다시 시도 버튼: 둥근 화살표 아이콘, 누르면 돌면서 다시 불러옵니다.
+  const retryIcon = root.querySelector('#naver-results .news-retry svg');
+  function addRetryButton(parent, label, onRetry) {
+    const button = addElement(parent, 'button', 'retry-spin');
+    button.type = 'button';
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    button.append(retryIcon.cloneNode(true));
+    button.addEventListener('click', () => {
+      button.classList.add('is-spinning');
+      button.setAttribute('aria-disabled', 'true');
+      onRetry();
+    }, { once: true });
+    return button;
+  }
+
+  // 오류 안내: 카드 가운데에 문구와 다시 시도 버튼을 놓습니다.
+  function addErrorState(parent, message, retryLabel, onRetry) {
+    const box = addElement(parent, 'div', 'error-state');
+    addElement(box, 'p', '', message).setAttribute('role', 'status');
+    if (onRetry) addRetryButton(box, retryLabel, onRetry);
+    return box;
+  }
+
   async function renderInterest(query) {
     root.querySelector('#interest-query').textContent = '‘' + query + '’';
     const status = root.querySelector('#interest-status');
     status.hidden = false;
+    status.classList.remove('error-state');
     status.dataset.state = 'loading';
     status.textContent = '검색 관심도를 불러오는 중…';
     chart.hidden = true;
     chartSeries.replaceChildren();
+    status.classList.add('visually-hidden');
+    chart.parentElement.querySelector('.skeleton-chart')?.remove();
+    const chartSkeleton = addElement(chart.parentElement, 'div', 'skeleton-chart');
+    chartSkeleton.setAttribute('aria-hidden', 'true');
+    for (const height of [55, 80, 40, 65, 90, 50, 70]) addElement(chartSkeleton, 'i').style.height = height + '%';
 
     let result;
     let limited = false;
@@ -104,9 +146,11 @@ export function mountNews(root) {
       // Keep the interest failure inside its own section.
     }
     if (signal.aborted) return;
+    chartSkeleton.remove();
+    status.classList.remove('visually-hidden');
     status.dataset.state = result?.state ?? 'unavailable';
     if (result?.state === 'unconfigured') {
-      status.textContent = '네이버 데이터랩 인증 정보가 설정되면 관심도를 표시해요.';
+      status.textContent = '네이버 데이터랩 인증 정보가 설정되면 관심도를 표시합니다.';
       return;
     }
     if (result?.state === 'empty') {
@@ -114,16 +158,40 @@ export function mountNews(root) {
       return;
     }
     if (result?.state !== 'ok' || !Array.isArray(result.points) || !result.points.length) {
-      status.textContent = limited ? '요청이 많아요. 잠시 후 다시 확인해 주세요.' : '검색 관심도를 불러오지 못했어요.';
+      status.textContent = limited ? '요청이 많습니다. 잠시 후 다시 확인해 주세요.' : '최근 검색 관심도를 불러오지 못했습니다.';
+      status.classList.add('error-state');
+      addRetryButton(status, '관심도 다시 시도', () => renderInterest(query));
       return;
     }
 
     const formatRatio = new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 1 });
+    chart.querySelector('.chart-line')?.remove();
+    const columns = 7;
+    const segments = [[]];
+    result.points.forEach(({ ratio }, index) => {
+      if (ratio === null) { segments.push([]); return; }
+      segments.at(-1).push(((index + .5) / columns * 700).toFixed(1) + ',' + (100 - ratio).toFixed(1));
+    });
+    const svgNamespace = 'http://www.w3.org/2000/svg';
+    const line = document.createElementNS(svgNamespace, 'svg');
+    line.setAttribute('class', 'chart-line');
+    line.setAttribute('viewBox', '0 0 700 100');
+    line.setAttribute('preserveAspectRatio', 'none');
+    line.setAttribute('aria-hidden', 'true');
+    for (const segment of segments.filter(points => points.length > 1)) {
+      const polyline = document.createElementNS(svgNamespace, 'polyline');
+      polyline.setAttribute('points', segment.join(' '));
+      line.append(polyline);
+    }
+    chart.append(line);
     for (const { date, ratio } of result.points) {
       const point = addElement(chartSeries, 'li', 'chart-point');
       const track = addElement(point, 'span', 'chart-track');
       track.style.setProperty('--value', ratio ?? 0);
-      if (ratio !== null) addElement(track, 'span', 'chart-bar').setAttribute('aria-hidden', 'true');
+      if (ratio !== null) {
+        addElement(track, 'span', 'chart-bar').setAttribute('aria-hidden', 'true');
+        addElement(track, 'span', 'chart-dot').setAttribute('aria-hidden', 'true');
+      }
       addElement(track, 'span', 'chart-value', ratio === null ? '—' : formatRatio.format(ratio));
       addElement(point, 'time', 'chart-date', date.slice(5).replace('-', '/')).dateTime = date;
     }
@@ -183,8 +251,18 @@ export function mountNews(root) {
     if (status === 'loading') message.textContent = retrying ? '다시 불러오는 중…' : '불러오는 중…';
     else if (status === 'failed') message.textContent = '관련된 ' + provider + '를 받아오지 못했습니다. 다시 시도해주세요.';
     else if (status === 'unconfigured') message.textContent = '네이버 뉴스 검색 API 인증 정보가 설정되면 결과가 표시됩니다.';
-    else message.textContent = '이 검색어와 관련된 기사가 없어요.';
+    else message.textContent = '이 검색어와 관련된 기사가 없습니다.';
     message.hidden = items.length > 0;
+    message.classList.toggle('visually-hidden', status === 'loading');
+    retry.classList.toggle('is-spinning', retrying);
+    if (status === 'loading') {
+      for (let index = 0; index < 6; index += 1) {
+        const row = addElement(list, 'li', 'skeleton-row');
+        row.setAttribute('aria-hidden', 'true');
+        addElement(row, 'i');
+        addElement(row, 'i');
+      }
+    }
 
     for (const { title, source, domain, publishedAt, url } of items) {
       const sourceName = source?.trim() ?? '';
@@ -282,7 +360,9 @@ export function mountNews(root) {
   const trendRetry = root.querySelector('#trend-retry');
   trendRetry.addEventListener('click', async () => {
     trendRetry.disabled = true;
+    trendRetry.classList.add('is-spinning');
     await refreshTrends(true);
+    trendRetry.classList.remove('is-spinning');
     trendRetry.disabled = false;
   });
   const trendTime = root.querySelector('#trend-time');
@@ -301,6 +381,7 @@ export function mountNews(root) {
   let trends = [];
   let currentPage = 0;
   let tickerIndex = 0;
+  let trendsLoading = true;
   let disclosureAnimation;
   let pageAnimation;
 
@@ -314,6 +395,7 @@ export function mountNews(root) {
       const response = await request(retry ? '/api/trends?retry=1' : '/api/trends', { cache: 'no-store' });
       const snapshot = await response.json();
       if (signal.aborted) return;
+      trendsLoading = false;
       if (!response.ok || !snapshot.items.length) throw new Error('Trends unavailable');
 
       const currentKeyword = trends[tickerIndex]?.keyword;
@@ -340,11 +422,13 @@ export function mountNews(root) {
       const notice = snapshot.state === 'fallback' ? '인기 검색어를 불러오지 못해 추천 검색어를 표시합니다.'
         : snapshot.state === 'stale'
         ? '새 목록을 불러오지 못해 마지막으로 조회한 검색어를 표시합니다.'
-        : snapshot.source === 'rss' ? '웹 목록을 불러오지 못해 공개 RSS 검색어를 표시합니다.' : '';
+        : snapshot.source === 'rss' ? '웹 목록을 불러오지 못해 공개 검색어를 표시합니다.' : '';
       showTrendNotice(notice);
       trendRetry.hidden = snapshot.state !== 'fallback' && snapshot.state !== 'stale';
     } catch {
       if (signal.aborted) return;
+      trendsLoading = false;
+      if (!trends.length) renderTrendPage();
       trendRetry.hidden = false;
       const notice = trends.length
         ? '새 목록을 불러오지 못해 마지막으로 조회한 검색어를 표시합니다.'
@@ -367,6 +451,43 @@ export function mountNews(root) {
     const picker = root.querySelector('#keyword-portal-picker');
     const trigger = picker.querySelector('summary');
     const triggerIcon = trigger.querySelector('img');
+    const triggerName = trigger.querySelector('.keyword-portal-name');
+    // 포털 선택 버튼 너비를 위 '실시간 인기 검색어' 제목 너비와 같게 맞춘다(글자가 더 길면 내용만큼).
+    const trendTitle = root.querySelector('#trends-heading');
+    // 검색창 글자('검색어를 입력해 주세요.')는 위 인기 검색어 이름(예: 김미애)과 같은 위치에서 시작한다.
+    // 검색창 칸의 왼쪽 여백을 늘려 아이콘과 글자를 함께 옮긴다.
+    const searchBox = picker.parentElement.querySelector('.search-box');
+    const searchText = searchBox.querySelector('input, .keyword-selection');
+    const trendTicker = root.querySelector('#trend-ticker');
+    const alignSearchText = () => {
+      const term = trendTicker.querySelector('.trend-option:not(.leaving) .term');
+      searchBox.style.paddingInlineStart = '';
+      if (!term || !term.getBoundingClientRect().width) return;
+      const boxPadding = parseFloat(getComputedStyle(searchBox).paddingInlineStart) || 0;
+      const textStart = searchText.getBoundingClientRect().left + (parseFloat(getComputedStyle(searchText).paddingInlineStart) || 0);
+      const shift = term.getBoundingClientRect().left - textStart;
+      if (shift > 0) searchBox.style.paddingInlineStart = boxPadding + shift + 'px';
+    };
+    const syncPickerWidth = () => {
+      const width = trendTitle.getBoundingClientRect().width;
+      if (width) picker.style.width = width + 'px';
+      alignSearchText();
+    };
+    const pickerWidthObserver = new ResizeObserver(syncPickerWidth);
+    pickerWidthObserver.observe(trendTitle);
+    pickerWidthObserver.observe(trendTicker);
+    pickerWidthObserver.observe(searchBox);
+    // 순위가 처음 채워질 때 한 번 맞춘다(넘어갈 때마다 다시 재지 않도록 첫 내용이 생기면 멈춤).
+    const tickerFillObserver = new MutationObserver(() => {
+      if (!trendTicker.querySelector('.term')) return;
+      tickerFillObserver.disconnect();
+      alignSearchText();
+    });
+    tickerFillObserver.observe(trendTicker, { childList: true, subtree: true });
+    signal.addEventListener('abort', () => {
+      pickerWidthObserver.disconnect();
+      tickerFillObserver.disconnect();
+    });
     const options = [...picker.querySelectorAll('button[data-url]')];
     const storageKey = 'won-news-search-portal';
 
@@ -376,6 +497,7 @@ export function mountNews(root) {
         item.parentElement.hidden = item === option;
       });
       triggerIcon.src = option.querySelector('img').src;
+      triggerName.textContent = option.querySelector('span').textContent; // 목록과 같은 영어 이름(NAVER·Daum·Google)
       trigger.setAttribute('aria-label', '검색 포털 선택 · ' + name);
       onSelect(option.dataset);
     }
@@ -415,7 +537,7 @@ export function mountNews(root) {
   function initKeywordSearch(query) {
     const search = root.querySelector('#keyword-search-submit');
     const picker = root.querySelector('#keyword-portal-picker');
-    search.parentElement.prepend(picker);
+    search.closest('.keyword-tools').prepend(picker);
     for (const provider of ['naver', 'google']) {
       const headingIcon = root.querySelector(`#${provider}-heading img`);
       headingIcon.src = picker.querySelector(`button[value="${provider}"] img`).src;
@@ -437,6 +559,16 @@ export function mountNews(root) {
       input.name = param;
       submit.setAttribute('aria-label', name + '에서 검색 (새 탭)');
     });
+    // 글자가 있을 때만 '모두 지우기' 버튼을 보인다.
+    const clear = form.querySelector('#search-clear');
+    const syncClear = () => { clear.hidden = !input.value; };
+    input.addEventListener('input', syncClear);
+    clear.addEventListener('click', () => {
+      input.value = '';
+      syncClear();
+      input.focus();
+    });
+    syncClear();
     form.addEventListener('submit', event => {
       input.value = input.value.trim();
       if (input.value) return;
@@ -453,7 +585,6 @@ export function mountNews(root) {
   }
 
   function renderQuery(query) {
-    root.querySelector('#page-title').textContent = query;
     document.title = query + ' 관련 뉴스 · WOW';
     keywordValue.textContent = query;
     renderKeywordRank();
@@ -469,7 +600,8 @@ export function mountNews(root) {
     option.href = detailUrl(keyword).href;
     option.draggable = false;
     option.dataset.keyword = keyword;
-    addElement(option, 'span', 'rank', entry.rank ? String(rank) : '');
+    const rankLabel = addElement(option, 'span', 'rank', entry.rank ? String(rank) : '');
+    if (entry.rank && rank <= 3) rankLabel.dataset.top = '';
     addElement(option, 'span', 'term', keyword);
     if (movement) {
       const [symbol, description] = movementLabels[movement];
@@ -505,6 +637,13 @@ export function mountNews(root) {
     trendList.replaceChildren();
 
     const rows = appendTrendRows(trendList, currentPage);
+    if (!trends.length && trendsLoading) {
+      for (let index = 0; index < perPage; index += 1) {
+        const row = addElement(trendList, 'li', 'skeleton-row');
+        row.setAttribute('aria-hidden', 'true');
+        addElement(row, 'i');
+      }
+    }
 
     if (focusedKeyword) {
       const focused = rows.find(row => row.dataset.keyword === focusedKeyword);
@@ -542,7 +681,8 @@ export function mountNews(root) {
       && previous.querySelector('.rank').textContent === String(tickerIndex + 1)) return;
     ticker.replaceChildren();
     if (!entry) {
-      addElement(ticker, 'span', 'term', trendNotice.textContent || '검색어를 불러오는 중…');
+      if (trendsLoading) addElement(ticker, 'i', 'skeleton-bar ticker-skeleton').setAttribute('aria-hidden', 'true');
+      else addElement(ticker, 'span', 'term', trendNotice.textContent);
       return;
     }
     const next = createTrendLink(ticker, entry, tickerIndex + 1);
@@ -752,9 +892,9 @@ export function mountNews(root) {
   const hotStatus = root.querySelector('#hot-status');
   const publishersById = new Map(pressOptions.map(source => [source.id, source]));
   const publisherNames = Array.from(publishersById.values(), source => source.name);
-  const publisherSummary = publisherNames.length + '개 언론사(' + publisherNames.join(', ') + ')';
-  hotContext.textContent = publisherSummary + '에서 가장 많이 다룬 이슈를 보여줍니다.';
-  categorySources.textContent = publisherSummary + '에서 받아온 분야별 뉴스를 최신순으로 보여줍니다.';
+  const publisherCount = publisherNames.length + '개 언론사';
+  hotContext.textContent = publisherCount + '에서 많이 다룬 뉴스 순으로 보여줍니다.';
+  categorySources.textContent = publisherCount + '의 분야별 뉴스를 최신순으로 보여줍니다.';
   try {
     const saved = JSON.parse(localStorage.getItem(pressOrderStorageKey));
     const savedOrder = Array.isArray(saved) ? saved : saved?.order;
@@ -846,7 +986,57 @@ export function mountNews(root) {
     }
   });
 
+  // HOT 이슈 순위가 바뀌면 1위부터 차례로 위에서 내려오듯 나타납니다(화면에 보일 때 한 번).
+  let hotOrder = '';
+  let hotObserver;
+  function animateHotRows() {
+    hotObserver?.disconnect();
+    if (reducedMotion.matches) return;
+    const rows = [...hotList.children];
+    for (const row of rows) row.style.opacity = '0';
+    hotObserver = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      hotObserver.disconnect();
+      rows.forEach((row, index) => {
+        row.style.removeProperty('opacity');
+        row.animate([
+          { opacity: 0, transform: 'translateY(-10px)' },
+          { opacity: 1, transform: 'none' },
+        ], { duration: 260, delay: index * 60, easing: easeOut, fill: 'backwards' });
+      });
+    });
+    hotObserver.observe(hotList);
+  }
+
+  // 실시간 검색어처럼 1위부터 차례로 한 줄씩 짚으며 제목이 아래에서 올라옵니다(약 1.5초마다, 계속 반복).
+  // 목록이 화면에 보이고, 마우스·키보드가 목록 위에 없을 때만 움직입니다.
+  let hotTick = -1;
+  let hotInView = false;
+  const hotTickObserver = new IntersectionObserver(entries => {
+    hotInView = entries.some(entry => entry.isIntersecting);
+  });
+  hotTickObserver.observe(hotList);
+  function tickHotIssues() {
+    const rows = [...hotList.children];
+    const paused = reducedMotion.matches || document.hidden || !hotInView
+      || hotList.matches(':hover, :focus-within') || hotDialog.open;
+    if (!rows.length || paused) return;
+    hotTick = (hotTick + 1) % rows.length;
+    const row = rows[hotTick];
+    const button = row.querySelector('.press-issue-button');
+    if (!button) return;
+    const frames = [{ transform: 'translateY(' + button.clientHeight + 'px)', opacity: 0 }, { transform: 'none', opacity: 1 }];
+    const timing = { duration: 200, easing: easeOut };
+    button.animate(frames, { ...timing, pseudoElement: '::before' });
+    for (const part of button.querySelectorAll('.press-issue-title, .press-issue-meta')) part.animate(frames, timing);
+  }
+  repeat(tickHotIssues, 2000);
+
   function renderHotIssues(issues) {
+    hotTick = -1;
+    const order = issues.map(issue => issue.title).join('\n');
+    const changed = order !== hotOrder;
+    hotOrder = order;
     hotList.replaceChildren();
     for (const issue of issues) {
       const card = addElement(hotList, 'li', 'press-issue');
@@ -854,14 +1044,17 @@ export function mountNews(root) {
       button.type = 'button';
       button.setAttribute('aria-haspopup', 'dialog');
       const meta = addElement(button, 'span', 'press-issue-meta');
-      addElement(meta, 'span', 'press-coverage', issue.articles.length + '개 언론사');
+      const publishers = [...new Set(issue.articles.map(article => article.publisher))];
+      const coverage = addElement(meta, 'span', 'press-coverage', '+' + publishers.length);
+      coverage.setAttribute('aria-label', publishers.length + '개 언론사 보도');
       const icons = addElement(meta, 'span', 'press-issue-icons');
-      for (const article of issue.articles) {
-        addPublisherIcon(addElement(icons, 'span'), article.publisher, true);
+      for (const publisher of publishers.slice(0, 6)) {
+        addPublisherIcon(addElement(icons, 'span'), publisher, true);
       }
       addElement(button, 'span', 'press-issue-title', issue.title);
       button.addEventListener('click', () => openHotIssue(issue));
     }
+    if (changed) animateHotRows();
   }
 
   function showHotStatus(message) {
@@ -869,8 +1062,16 @@ export function mountNews(root) {
     hotStatus.hidden = !message;
   }
 
+  let hotSkeleton;
+  let hotError;
   async function refreshHotIssues() {
-    if (!hotList.childElementCount) showHotStatus('여러 언론사의 최근 기사를 비교하는 중…');
+    hotError?.remove();
+    hotError = undefined;
+    if (!hotList.childElementCount && !hotSkeleton) {
+      hotSkeleton = document.createElement('div');
+      hotList.before(hotSkeleton);
+      showSkeleton(hotSkeleton, 8, '최근 이슈를 불러오는 중입니다.');
+    }
     try {
       const response = await request('/api/hot-issues', { cache: 'no-store' });
       if (!response.ok) throw new Error('Issues unavailable');
@@ -885,8 +1086,17 @@ export function mountNews(root) {
         : snapshot.issues.length ? '' : '두 곳 이상이 함께 보도한 이슈를 찾지 못했습니다.');
     } catch {
       if (signal.aborted) return;
-      showHotStatus(hotList.childElementCount ? '새 목록을 확인하지 못해 마지막으로 조회한 이슈를 표시합니다.'
-        : '최근 이슈를 불러오지 못했습니다.');
+      if (hotList.childElementCount) {
+        showHotStatus('새 목록을 확인하지 못해 마지막으로 조회한 이슈를 표시합니다.');
+      } else {
+        showHotStatus('');
+        hotError = document.createElement('div');
+        hotList.before(hotError);
+        addErrorState(hotError, '최근 이슈를 불러오지 못했습니다.', '최근 HOT 이슈 다시 시도', () => refreshHotIssues());
+      }
+    } finally {
+      hotSkeleton?.remove();
+      hotSkeleton = undefined;
     }
   }
 
@@ -899,12 +1109,7 @@ export function mountNews(root) {
     addElement(heading, 'span', '', unavailable ? source.name : source.name + ' ' + label);
 
     if (unavailable) {
-      const message = addElement(pressPanel, 'p', 'press-status', '기사 목록을 불러오지 못했습니다. ');
-      message.setAttribute('role', 'status');
-      const homepage = addElement(message, 'a', '', '공식 뉴스 바로가기 ↗');
-      homepage.href = source.url;
-      homepage.target = '_blank';
-      homepage.rel = 'noopener noreferrer';
+      addErrorState(pressPanel, '기사 목록을 불러오지 못했습니다.', source.name + ' 기사 다시 시도', () => loadPublisher(source));
       return;
     }
 
@@ -914,12 +1119,13 @@ export function mountNews(root) {
     }
 
     appendNewsArticles(pressPanel, articles.map(article => ({ ...article, publisher: source.id })),
-      { showPublisher: false });
+      { showPublisher: false, limit: 10 });
   }
 
-  function appendNewsArticles(panel, articles, { showPublisher = true } = {}) {
+  // limit이 있으면 앞에서부터 그 개수만큼만 보여 줍니다(분야별 8개, 언론사별 10개).
+  function appendNewsArticles(panel, articles, { showPublisher = true, limit = Infinity } = {}) {
     const list = addElement(panel, 'ul', 'articles press-articles');
-    for (const article of articles) {
+    for (const article of articles.slice(0, limit)) {
       const source = publishersById.get(article.publisher);
       const item = addElement(list, 'li');
       const link = addElement(item, 'a', 'article-link');
@@ -945,7 +1151,7 @@ export function mountNews(root) {
   async function loadPublisher(source) {
     const version = ++pressRequest;
     pressPanel.replaceChildren();
-    addElement(pressPanel, 'p', 'press-status', source.name + ' 기사 불러오는 중…').setAttribute('role', 'status');
+    showSkeleton(pressPanel, 6, source.name + ' 기사를 불러오는 중입니다.');
     pressPanel.setAttribute('aria-busy', 'true');
     let data;
     try {
@@ -974,7 +1180,7 @@ export function mountNews(root) {
     categoryPanel.setAttribute('aria-busy', 'false');
     const { state, articles } = data;
     if (state === 'unavailable') {
-      addElement(categoryPanel, 'p', 'press-status', '분야별 기사를 불러오지 못했어요.').setAttribute('role', 'status');
+      addErrorState(categoryPanel, '분야별 기사를 불러오지 못했습니다.', '분야별 기사 다시 시도', () => loadCategoryNews(activeNewsCategory));
       return;
     }
 
@@ -982,14 +1188,14 @@ export function mountNews(root) {
       addElement(categoryPanel, 'p', 'press-status', '일부 언론사의 마지막 조회 기사를 포함합니다.')
         .setAttribute('role', 'status');
     }
-    if (articles.length) appendNewsArticles(categoryPanel, articles);
-    else addElement(categoryPanel, 'p', 'press-status', '선택한 분야의 최신 기사가 없어요.').setAttribute('role', 'status');
+    if (articles.length) appendNewsArticles(categoryPanel, articles, { limit: 8 });
+    else addElement(categoryPanel, 'p', 'press-status', '선택한 분야의 최신 기사가 없습니다.').setAttribute('role', 'status');
   }
 
   async function loadCategoryNews(category) {
     const version = ++categoryRequest;
     categoryPanel.replaceChildren();
-    addElement(categoryPanel, 'p', 'press-status', '여러 언론사의 기사 불러오는 중…').setAttribute('role', 'status');
+    showSkeleton(categoryPanel, 8, '분야별 기사를 불러오는 중입니다.');
     categoryPanel.setAttribute('aria-busy', 'true');
     let data;
     try {
@@ -1042,79 +1248,97 @@ export function mountNews(root) {
     updatePressScrollButtons();
   }
 
-  function updatePressScrollButtons() {
-    const viewport = pressTabs.getBoundingClientRect();
-    const firstLeft = pressTabs.firstElementChild?.getBoundingClientRect().left ?? viewport.left;
-    const lastRight = pressTabs.lastElementChild?.getBoundingClientRect().right ?? viewport.right;
+  // 가로로 넘기는 줄(언론사 버튼·분야 필터): 넘칠 때만 좌우 버튼을 보이고, 마우스로 끌어 넘길 수 있다.
+  function updateStripButtons(track, prev, next) {
+    const viewport = track.getBoundingClientRect();
+    const firstLeft = track.firstElementChild?.getBoundingClientRect().left ?? viewport.left;
+    const lastRight = track.lastElementChild?.getBoundingClientRect().right ?? viewport.right;
     const edgeTolerance = 1;
-    const hasOverflow = lastRight - firstLeft > pressTabs.parentElement.getBoundingClientRect().width + edgeTolerance;
-    pressScrollPrev.disabled = !hasOverflow || firstLeft >= viewport.left - edgeTolerance;
-    pressScrollNext.disabled = !hasOverflow || lastRight <= viewport.right + edgeTolerance;
+    const hasOverflow = lastRight - firstLeft > track.parentElement.getBoundingClientRect().width + edgeTolerance;
+    prev.disabled = !hasOverflow || firstLeft >= viewport.left - edgeTolerance;
+    next.disabled = !hasOverflow || lastRight <= viewport.right + edgeTolerance;
   }
 
-  function scrollPressToEdge(towardEnd) {
-    // Allow space for the opposite button before measuring the scroll limit.
-    (towardEnd ? pressScrollPrev : pressScrollNext).disabled = false;
-    pressTabs.scrollTo({
-      left: towardEnd ? pressTabs.scrollWidth : 0,
-      behavior: reducedMotion.matches ? 'instant' : 'smooth',
-    });
+  function updatePressScrollButtons() {
+    updateStripButtons(pressTabs, pressScrollPrev, pressScrollNext);
   }
 
-  pressScrollPrev.addEventListener('click', () => scrollPressToEdge(false));
-  pressScrollNext.addEventListener('click', () => scrollPressToEdge(true));
-  let pressScrollFrame;
-  function schedulePressScrollButtons() {
-    if (pressScrollFrame !== undefined) return;
-    pressScrollFrame = requestAnimationFrame(() => {
-      pressScrollFrame = undefined;
-      updatePressScrollButtons();
-    });
-  }
-  pressTabs.addEventListener('scroll', schedulePressScrollButtons, { passive: true });
-  const resizeObserver = new ResizeObserver(schedulePressScrollButtons);
-  resizeObserver.observe(pressTabs);
-
-  let pressDrag;
-  let draggingPress = false;
-  pressTabs.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0) return;
-    draggingPress = false;
-    if (event.pointerType === 'mouse' && pressTabs.scrollWidth > pressTabs.clientWidth) {
-      pressDrag = { id: event.pointerId, x: event.clientX, left: pressTabs.scrollLeft };
+  function bindSwipeStrip(track, prev, next) {
+    const update = () => updateStripButtons(track, prev, next);
+    function scrollToEdge(towardEnd) {
+      // Allow space for the opposite button before measuring the scroll limit.
+      (towardEnd ? prev : next).disabled = false;
+      track.scrollTo({
+        left: towardEnd ? track.scrollWidth : 0,
+        behavior: reducedMotion.matches ? 'instant' : 'smooth',
+      });
     }
-  });
-  function movePressDrag(x) {
-    const distance = x - pressDrag.x;
-    if (!draggingPress) {
-      if (Math.abs(distance) < 6) return;
-      draggingPress = true;
-      pressTabs.classList.add('is-dragging');
+    prev.addEventListener('click', () => scrollToEdge(false));
+    next.addEventListener('click', () => scrollToEdge(true));
+    let frame;
+    function scheduleUpdate() {
+      if (frame !== undefined) return;
+      frame = requestAnimationFrame(() => {
+        frame = undefined;
+        update();
+      });
     }
-    pressTabs.scrollLeft = pressDrag.left - distance;
-  }
-  function endPressDrag() {
-    pressDrag = undefined;
-    pressTabs.classList.remove('is-dragging');
-  }
-  window.addEventListener('pointermove', event => {
-    if (pressDrag?.id !== event.pointerId) return;
-    if (!(event.buttons & 1)) return endPressDrag();
-    movePressDrag(event.clientX);
-    if (draggingPress) event.preventDefault();
-  }, { capture: true, signal });
-  for (const type of ['pointerup', 'pointercancel']) {
-    window.addEventListener(type, event => {
-      if (pressDrag?.id !== event.pointerId) return;
-      if (type === 'pointerup') movePressDrag(event.clientX);
-      endPressDrag();
+    track.addEventListener('scroll', scheduleUpdate, { passive: true });
+    const stripObserver = new ResizeObserver(scheduleUpdate);
+    stripObserver.observe(track);
+    signal.addEventListener('abort', () => {
+      stripObserver.disconnect();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+    });
+
+    let drag;
+    let dragging = false;
+    track.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      dragging = false;
+      if (event.pointerType === 'mouse' && track.scrollWidth > track.clientWidth) {
+        drag = { id: event.pointerId, x: event.clientX, left: track.scrollLeft };
+      }
+    });
+    function moveDrag(x) {
+      const distance = x - drag.x;
+      if (!dragging) {
+        if (Math.abs(distance) < 6) return;
+        dragging = true;
+        track.classList.add('is-dragging');
+      }
+      track.scrollLeft = drag.left - distance;
+    }
+    function endDrag() {
+      drag = undefined;
+      track.classList.remove('is-dragging');
+    }
+    window.addEventListener('pointermove', event => {
+      if (drag?.id !== event.pointerId) return;
+      if (!(event.buttons & 1)) return endDrag();
+      moveDrag(event.clientX);
+      if (dragging) event.preventDefault();
     }, { capture: true, signal });
+    for (const type of ['pointerup', 'pointercancel']) {
+      window.addEventListener(type, event => {
+        if (drag?.id !== event.pointerId) return;
+        if (type === 'pointerup') moveDrag(event.clientX);
+        endDrag();
+      }, { capture: true, signal });
+    }
+    track.addEventListener('click', event => {
+      if (!dragging || !event.detail) return;
+      event.preventDefault();
+      event.stopPropagation();
+    }, { capture: true });
   }
-  pressTabs.addEventListener('click', event => {
-    if (!draggingPress || !event.detail) return;
-    event.preventDefault();
-    event.stopPropagation();
-  }, { capture: true });
+
+  bindSwipeStrip(pressTabs, pressScrollPrev, pressScrollNext);
+  bindSwipeStrip(
+    categoryFilters,
+    root.querySelector('#category-scroll-prev'),
+    root.querySelector('#category-scroll-next'),
+  );
 
   const pressOrderDialog = root.querySelector('#press-order-dialog');
   const pressOrderContent = root.querySelector('#press-order-content');
@@ -1340,15 +1564,38 @@ export function mountNews(root) {
   for (const info of root.querySelectorAll('.section-info')) {
     const summary = info.querySelector('summary');
     let openedByHover = false;
+    let closing;
 
     info.addEventListener('pointerenter', event => {
-      if (event.pointerType !== 'mouse' || info.open) return;
+      if (event.pointerType !== 'mouse') return;
+      if (closing) {
+        // 사라지는 중에 다시 올리면 그대로 다시 보여 줍니다.
+        closing.cancel();
+        closing = undefined;
+        openedByHover = true;
+        return;
+      }
+      if (info.open) return;
       info.open = true;
       openedByHover = true;
     });
     info.addEventListener('pointerleave', () => {
-      if (openedByHover) info.open = false;
+      if (!openedByHover) return;
       openedByHover = false;
+      const panel = info.querySelector('p');
+      if (reducedMotion.matches || !panel) {
+        info.open = false;
+        return;
+      }
+      // 마우스를 내리면 서서히 사라진 뒤 닫습니다(Fade).
+      const fade = panel.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-in', fill: 'forwards' });
+      closing = fade;
+      fade.onfinish = () => {
+        if (closing !== fade) return;
+        info.open = false;
+        fade.cancel();
+        closing = undefined;
+      };
     });
     summary.addEventListener('click', event => {
       if (!openedByHover || !info.open) return;
@@ -1382,7 +1629,6 @@ export function mountNews(root) {
 
   const resetTrendSwipe = initTrendSwipe();
   initTrendControls();
-  showTrendNotice('인기 검색어를 불러오는 중…');
   renderTrendPage();
   renderTicker();
   void refreshTrends();
@@ -1390,7 +1636,11 @@ export function mountNews(root) {
 
   if (detailKeyword) {
     root.querySelector('#news-page').classList.add('keyword-window');
-    root.querySelector('#page-title').classList.add('visually-hidden');
+    // 제목 옆 해 캐릭터 대신 '<' 버튼을 보여 주고, 누르면 키워드 없는 News 첫 화면으로 갑니다.
+    const back = root.querySelector('#page-back');
+    back.href = detailUrl('').href;
+    back.hidden = false;
+    root.querySelector('.page-character').style.display = 'none';
     root.querySelector('#news-overview').hidden = true;
     root.querySelector('#keyword-detail').hidden = false;
     initKeywordSearch(detailKeyword);
@@ -1406,8 +1656,8 @@ export function mountNews(root) {
   return () => {
     lifecycle.abort();
     intervals.forEach(id => window.clearInterval(id));
-    resizeObserver.disconnect();
-    if (pressScrollFrame !== undefined) cancelAnimationFrame(pressScrollFrame);
+    hotObserver?.disconnect();
+    hotTickObserver.disconnect();
     if (orderDrag) cancelAnimationFrame(orderDrag.frame);
     root.replaceChildren();
     document.title = previousTitle;

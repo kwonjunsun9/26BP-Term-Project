@@ -42,9 +42,9 @@ test('only ready allows account writes and only delayed and failed offer retry',
     [false, false, true],
   ])
   assert.match(connecting().view.message, /불러오는 중/)
-  assert.match(delayed().view.message, /원인을 확인하고/)
+  assert.match(delayed().view.message, /원인을 확인 중/)
   assert.equal(ready(initial).view.message, '')
-  assert.match(delayed().onDiagnosis('permission-denied').view.message, /Firestore 규칙/)
-  assert.match(failed('load-timeout').view.message, /응답을 받지 못했어요/)
-  assert.match(failed('unrecognized').view.message, /불러오지 못했어요/)
+  assert.match(delayed().onDiagnosis('permission-denied').view.message, /Firestore Rule/)
+  assert.match(failed('load-timeout').view.message, /응답을 받지 못했습니다/)
+  assert.match(failed('unrecognized').view.message, /불러오지 못했습니다/)
 })

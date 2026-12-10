@@ -10,7 +10,7 @@ let areaCodesRequest: Promise<Record<string, string>> | undefined
 
 async function loadDistrictData<T>(file: URL): Promise<T> {
   const response = await fetch(file, { signal: AbortSignal.timeout(12_000) })
-  if (!response.ok || !response.body) throw new Error('행정동 자료를 불러오지 못했어요.')
+  if (!response.ok || !response.body) throw new Error('위치 정보를 불러오지 못했습니다.')
 
   const data = response.body.pipeThrough(new DecompressionStream('gzip'))
   return new Response(data).json()

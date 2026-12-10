@@ -14,7 +14,7 @@ test('uses the same actual temperature boundaries for outing tips and recommenda
     [28, /^너무 더워요/, /더운 날의 일상복/], [31, /^매우 더워요/, /겉옷 없이/],
   ]
   const reasonFor = (temperature) => getOutfitRecommendation({ temperature, feelsLike: 16 }).reason
-  const tipFor = (temperature) => getWeatherOutingTip({ temperature, windSpeed: 2.9 })
+  const tipFor = (temperature) => getWeatherOutingTip({ temperature, windSpeed: 2.49 })
   for (const [index, [temperature, tip, reason]] of ranges.entries()) {
     assert.match(tipFor(temperature), tip)
     assert.match(reasonFor(temperature), reason)
@@ -26,8 +26,10 @@ test('uses the same actual temperature boundaries for outing tips and recommenda
   }
   assert.equal(getWeatherOutingTip({ temperature: 12, windSpeed: 3 }),
     '선선한 날씨와 바람이 불어요. 긴팔 위에 바람막이나 가벼운 재킷을 걸쳐 볼까요?')
+  // 화면에 "3 m/s"로 보이는 2.5 이상이면 바람 문구가 나옵니다.
+  assert.equal(getWeatherOutingTip({ temperature: 12, windSpeed: 2.6 }), getWeatherOutingTip({ temperature: 12, windSpeed: 3 }))
   assert.equal(getWeatherOutingTip({ temperature: null, windSpeed: 7 }),
-    '기온을 확인할 수 없습니다. 외출 전에 날씨를 한 번 확인해 주세요.')
+    '현재 기온을 확인할 수 없습니다. 외출 전에 날씨를 확인해 주세요.')
 })
 
 test('uses the selected style with actual temperature and continues to select photos by feels-like temperature', () => {
@@ -56,10 +58,12 @@ test('adds rain, wind and dust tips independently, including boundaries and miss
   const caution = '바람 강함'
   const wind = '매우 강한 바람 주의'
   const mask = '공기가 안좋으니 마스크 착용'
-  assert.deepEqual(tips({ rainfall: '0', windSpeed: 2.99 }), [])
+  assert.deepEqual(tips({ rainfall: '0', windSpeed: 2.49 }), [])
+  assert.deepEqual(tips({ rainfall: '0', windSpeed: 2.5 }), [caution])
   assert.deepEqual(tips({ rainfall: '1mm 미만', windSpeed: 0 }), [])
   assert.deepEqual(tips({ rainfall: '1mm', windSpeed: 3 }), [folding, caution])
-  assert.deepEqual(tips({ rainfall: '1mm', windSpeed: 6.99 }), [folding, caution])
+  assert.deepEqual(tips({ rainfall: '1mm', windSpeed: 6.49 }), [folding, caution])
+  assert.deepEqual(tips({ rainfall: '1mm', windSpeed: 6.5 }), [folding, wind])
   assert.deepEqual(tips({ rainfall: '2.9mm', windSpeed: 7 }), [folding, wind])
   assert.deepEqual(tips({ rainfall: '3mm 미만' }), [folding])
   assert.deepEqual(tips({ rainfall: '3mm', windSpeed: null }), [large])

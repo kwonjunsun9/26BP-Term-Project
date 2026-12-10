@@ -61,7 +61,7 @@ test('NAVER API HUB sends server credentials, decodes display text and preserves
     assert.equal(address.origin, 'https://naverapihub.apigw.ntruss.com')
     assert.equal(address.pathname, '/search/v1/news')
     assert.equal(address.searchParams.get('sort'), 'date')
-    assert.equal(address.searchParams.get('display'), '5')
+    assert.equal(address.searchParams.get('display'), '8')
     assert.equal(address.searchParams.get('query'), '코스피 & 환율')
     assert.deepEqual(headers, { 'X-NCP-APIGW-API-KEY-ID': key.naverClientId, 'X-NCP-APIGW-API-KEY': key.naverClientSecret })
     return Response.json({ items: [
@@ -70,13 +70,16 @@ test('NAVER API HUB sends server credentials, decodes display text and preserves
       item('두 번째', date, 'https://markets.hankyung.com/story'),
       item('세 번째', date, 'https://notnewsis.com/story'),
       item('최근 7일 경계', 'Wed, 02 Dec 2026 09:00:00 +0900'),
+      item('다섯 번째'),
       item('여섯 번째'),
+      item('일곱 번째'),
+      item('아홉 번째'),
     ] })
   } })
   const [result] = await naver.search('코스피 & 환율')
   assert.equal(result.status, 'ok')
-  assert.deepEqual(result.items.map(entry => entry.title), ['첫 번째 & 증시', '두 번째', '세 번째', '최근 7일 경계'])
-  assert.deepEqual(result.items.map(entry => entry.source), ['뉴시스', '한국경제', 'notnewsis.com', '뉴시스'])
+  assert.deepEqual(result.items.map(entry => entry.title), ['첫 번째 & 증시', '두 번째', '세 번째', '최근 7일 경계', '다섯 번째', '여섯 번째', '일곱 번째'])
+  assert.deepEqual(result.items.map(entry => entry.source), ['뉴시스', '한국경제', 'notnewsis.com', '뉴시스', '뉴시스', '뉴시스', '뉴시스'])
   assert.equal(result.items[0].domain, 'newsis.com')
   assert.equal(result.items[0].publishedAt, '2026-12-08T00:00:00.000Z')
 })
@@ -88,13 +91,16 @@ test('Google RSS sorts by time, keeps the correct source and removes only its du
   assert.deepEqual(result.items.map(({ title,domain }) => [title,domain]), [['새 기사','example.com'],['오래된 기사','example.com']])
 })
 
-test('Google keeps at most five items and resolves publisher domains without stripping a different suffix', async () => {
+test('Google keeps at most eight items and resolves publisher domains without stripping a different suffix', async () => {
   const entries = [
     '<item><title>시장 기사 - www.hankyung.com</title><link>https://news.google.com/rss/0</link><source>www.hankyung.com</source></item>',
     '<item><title>댓글 - 전망</title><link>https://newsis.com/rss/1</link><source>뉴시스</source></item>',
     '<item><title>단독</title><link>https://news.google.com/rss/2</link><source url="https://other.example">other.example</source></item>',
     '<item><title>결산</title><link>https://news.google.com/rss/3</link><source>보도자료</source></item>',
     '<item><title>공시</title><link>https://other.example/rss/4</link></item>',
+    '<item><title>추가 1</title><link>https://other.example/rss/6</link></item>',
+    '<item><title>추가 2</title><link>https://other.example/rss/7</link></item>',
+    '<item><title>추가 3</title><link>https://other.example/rss/8</link></item>',
     '<item><title>추가 기사</title><link>https://other.example/rss/5</link></item>',
   ]
   const google = createGoogleProvider({ fetchImpl: async () => new Response('<rss><channel>' + entries.join('') + '</channel></rss>') })
@@ -102,6 +108,7 @@ test('Google keeps at most five items and resolves publisher domains without str
   assert.equal(result.status, 'ok')
   assert.deepEqual(result.items.map(({ title, source }) => [title, source]), [
     ['시장 기사', '한국경제'], ['댓글 - 전망', '뉴시스'], ['단독', 'other.example'], ['결산', '보도자료'], ['공시', 'other.example'],
+    ['추가 1', 'other.example'], ['추가 2', 'other.example'], ['추가 3', 'other.example'],
   ])
 })
 

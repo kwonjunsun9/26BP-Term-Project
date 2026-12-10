@@ -11,7 +11,7 @@
   container-type: inline-size;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 1.15rem;
+  border-radius: var(--panel-radius);
   background: var(--surface);
   scroll-margin-block-start: .5rem;
 }
@@ -25,21 +25,15 @@
 }
 
 .outfit-calendar-toolbar h3 { font-size: 1.22rem; font-weight: 800; white-space: nowrap; }
-.outfit-calendar-switch, .outfit-calendar-nav {
+.outfit-calendar-nav {
   display: flex;
   flex: none;
   align-items: center;
   gap: .15rem;
 }
 
-.outfit-calendar-switch {
-  padding: .18rem;
-  border: 1px solid var(--border);
-  border-radius: .65rem;
-  background: #f5f8fc;
-}
-
-.outfit-calendar-switch button, .outfit-calendar-nav button {
+/* 월별·주별 선택 버튼 모양은 outfit.css 의 남성·여성 선택과 함께 정합니다. */
+.outfit-calendar-nav button {
   border: 0;
   border-radius: .43rem;
   background: transparent;
@@ -47,8 +41,6 @@
   cursor: pointer;
 }
 
-.outfit-calendar-switch button { padding: .28rem .66rem; font-size: .87rem; font-weight: 700; white-space: nowrap; }
-.outfit-calendar-switch button[aria-pressed=true] { background: var(--surface); color: var(--accent); box-shadow: 0 1px 3px #20385320; }
 .outfit-calendar-nav { margin-inline-start: auto; }
 .outfit-calendar-nav button { display: grid; place-items: center; min-width: 2rem; height: 2.15rem; padding: 0 .16rem; }
 .outfit-calendar-nav button:hover { background: var(--accent-soft); color: var(--accent); }
@@ -61,6 +53,8 @@
   border-block-start: 1px solid var(--border);
 }
 
+/* 주별 달력: 제목 줄 바로 아래에 요일 줄이 붙도록 위 여백을 없앱니다(월별과 같은 간격). */
+.outfit-calendar-panel > .outfit-calendar-week { margin-block-start: 0; }
 .outfit-calendar-week {
   --outfit-head: 1.8rem;
   --outfit-piece-gap: .47rem;
@@ -90,7 +84,7 @@
 .outfit-calendar-weekday {
   padding: .48rem .2rem;
   border-block-end: 1px solid var(--border);
-  background: #f7f9fd;
+  background: var(--point-faint);
   color: var(--ink);
   font-size: .8rem;
   font-weight: 700;
@@ -107,9 +101,10 @@
   border-inline-end: 1px solid var(--border);
 }
 
-.outfit-calendar-day[data-weekend] { background: #f9fbfe; }
-.outfit-calendar-day[data-today] { background: #f3f7ff; }
-.outfit-calendar-day[data-weekend=saturday] { --outfit-date-ink: #2457ae; }
+/* 달력의 파란색은 모두 포인트 색 계열. 오늘 칸은 배경 없이 날짜 동그라미로만 표시합니다. */
+.outfit-calendar-day[data-weekend] { background: var(--point-faint); }
+.outfit-calendar-day[data-today] { background: var(--surface); }
+.outfit-calendar-day[data-weekend=saturday] { --outfit-date-ink: var(--point-ink); }
 .outfit-calendar-day:is([data-weekend=sunday], [data-holiday]) { --outfit-date-ink: #b02f42; }
 .outfit-calendar-day[data-outside] { background: #e9e9e9; --outfit-date-ink: #626262; }
 .outfit-calendar-day[data-outside][data-holiday] { --outfit-date-ink: #8f4a53; }
@@ -197,14 +192,14 @@
   cursor: pointer;
 }
 
-.outfit-calendar-add:hover { background: #eaf1ff66; box-shadow: inset 0 0 0 1px #9eb4df; }
+.outfit-calendar-add:hover { background: #eef2f966; box-shadow: inset 0 0 0 1px var(--point); }
 .outfit-calendar-add:focus-visible { outline-offset: -3px; }
 .outfit-calendar-plus {
   display: grid;
   place-items: center;
   width: 2.55rem;
   height: 2.55rem;
-  border: 1px dashed #91a8cf;
+  border: 1px dashed var(--point);
   border-radius: 50%;
   background: #f6f9fd;
   color: var(--accent);
@@ -320,7 +315,7 @@
   .outfit-calendar-heading { margin-block-end: .85rem; }
   .outfit-calendar-toolbar { padding: .68rem .7rem; gap: .4rem .5rem; }
   .outfit-calendar-toolbar h3 { font-size: 1.05rem; }
-  .outfit-calendar-switch button { padding: .25rem .43rem; font-size: .76rem; }
+  .outfit-calendar-switch button { min-height: 1.9rem; padding: .25rem .6rem; font-size: .76rem; }
   .outfit-calendar-nav button { min-width: 1.45rem; height: 1.9rem; }
   .outfit-calendar-nav .outfit-calendar-today { min-width: 2.12rem; }
   .outfit-calendar-range { order: 1; width: 100%; font-size: .8rem; }
@@ -361,7 +356,7 @@
 
 .outfit-calendar-jump:hover,
 .outfit-calendar-jump[aria-expanded=true] {
-  border-color: #baccef;
+  border-color: var(--point);
   background: var(--accent-soft);
   color: var(--accent);
 }
@@ -439,7 +434,7 @@
 }
 
 .outfit-date-popover-grid button[data-weekend=saturday],
-.outfit-date-popover-weekday:nth-child(7) { color: #2457ae; }
+.outfit-date-popover-weekday:nth-child(7) { color: var(--point-ink); }
 .outfit-date-popover-grid button:is([data-weekend=sunday], [data-holiday]),
 .outfit-date-popover-weekday:first-child { color: #b02f42; }
 .outfit-date-popover-grid button[data-outside] { color: #7c8797; }
@@ -450,7 +445,7 @@
 
 .outfit-calendar-day[data-jump-highlight=shown]:not([data-today]) {
   background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px #93aee5;
+  box-shadow: inset 0 0 0 1px var(--point);
 }
 .outfit-calendar-day[data-jump-highlight=shown]:not([data-today]) .outfit-calendar-date {
   box-shadow: inset 0 0 0 1px var(--accent);

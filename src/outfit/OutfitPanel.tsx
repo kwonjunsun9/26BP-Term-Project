@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react'
+import RetryButton from '../RetryButton'
 import type { ReactNode } from 'react'
 import { FirebaseError } from 'firebase/app'
 import { BriefcaseBusiness, Check, Footprints, Heart, Info, Pencil, Plus, RefreshCw, Shirt, Star, X } from 'lucide-react'
@@ -193,7 +194,9 @@ function CalendarDialog({ date, detail, pending, onClose, children }: {
   )
 }
 
-function RecordConfirmation({ onConfirm, onClose, children }: {
+/** 예·아니오로 한 번 더 묻는 확인 창입니다(기록하기, 코디 삭제, 기록 삭제). */
+function ConfirmDialog({ message, onConfirm, onClose, children }: {
+  message: string
   onConfirm: () => void
   onClose: () => void
   children: ReactNode
@@ -210,7 +213,7 @@ function RecordConfirmation({ onConfirm, onClose, children }: {
         if (event.currentTarget.returnValue === 'yes') onConfirm()
         else onClose()
       }}>
-      <h2 id={title}>오늘의 옷차림으로 기록하시겠습니까?</h2>
+      <h2 id={title}>{message}</h2>
       <form method="dialog" className="outfit-confirm-actions">
         <button type="submit" value="no" autoFocus>아니오</button>
         <button type="submit" value="yes">예</button>
@@ -220,11 +223,11 @@ function RecordConfirmation({ onConfirm, onClose, children }: {
   )
 }
 
-export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, district, position, fallbackAttempt }: {
+export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, position, fallbackAttempt, headingMeta }: {
+  headingMeta?: ReactNode
   uid?: string
   resumeAfterLogin: boolean
   onOutfitLogin: (uid: string | undefined) => void
-  district: string
   position: WeatherPosition | null
   fallbackAttempt: number
 }) {
@@ -241,6 +244,7 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
   const hasTodayRecord = Boolean(store.records[readOutfitDate().dateTime])
   const [status, setStatus] = useState({ text: '', visible: false })
   const [recordSelection, setRecordSelection] = useState<{ entry: OutfitEntry; tab: OutfitTab } | null>(null)
+  const [deleteRequest, setDeleteRequest] = useState<{ kind: 'outfit'; outfitId: string; source: OutfitList } | { kind: 'record'; date: string } | null>(null)
   const { notices, addNotice, dismiss } = useOutfitNotices()
   const [loginPrompt, setLoginPrompt] = useState<{ action?: PendingOutfitAction } | null>(null)
   const [pending, setPending] = useState(false)
@@ -263,7 +267,7 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
     const action = takePendingAction()
     onOutfitLogin(undefined)
     if (!action) {
-      setStatus({ text: '임시로 저장한 작업을 찾을 수 없어요. 다시 시도해 주세요.', visible: true })
+      setStatus({ text: '임시로 저장한 작업을 찾을 수 없습니다. 다시 시도해 주세요.', visible: true })
       return
     }
     if (action.kind === 'save-draft') {
@@ -283,7 +287,7 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
     clearPendingAction()
     onOutfitLogin(undefined)
     if (action && !savePendingAction(action)) {
-      setStatus({ text: '브라우저에 작업을 임시 저장하지 못했어요. 저장 공간을 확인하고 다시 시도해 주세요.', visible: true })
+      setStatus({ text: '브라우저에 작업을 임시 저장하지 못했습니다. 저장 공간을 확인하고 다시 시도해 주세요.', visible: true })
       return
     }
     setLoginPrompt({ action })
@@ -614,8 +618,8 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
     addNotice({ text: today && !fromCalendar ? '오늘의 옷차림을 기록했습니다.' : `${shortOutfitDate(date)} 옷차림을 기록했습니다.` })
   }
 
-  async function deleteRecord() {
-    if (!calendarDate || !record) return
+  async function deleteRecord(date: string) {
+    if (!calendarDate || calendarDate !== date || !record) return
     const command = deleteRecordCommand(calendarDate, record)
     const next = command.execute(store)
     if (!next || !await commit(next, { failure: '코디 기록을 삭제하지 못했습니다.' })) return
@@ -657,7 +661,7 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
         )}
         <header className="outfit-card-heading">
           <div className="outfit-card-heading-label">
-            {outfit && <button type="button" className="outfit-icon-button outfit-remove" disabled={pending} aria-label={`${label} 삭제`} onClick={() => deleteOutfit(outfit.id, source)}><X size={17} aria-hidden="true" /></button>}
+            {outfit && <button type="button" className="outfit-icon-button outfit-remove" disabled={pending} aria-label={`${label} 삭제`} onClick={() => setDeleteRequest({ kind: 'outfit', outfitId: outfit.id, source })}><X size={17} aria-hidden="true" /></button>}
             {title && <h2>{suggestion && <RecommendationIcon />}{title}</h2>}
             {suggestion && canRefresh && index !== undefined && (
               <button type="button" className="outfit-icon-button outfit-refresh" aria-label={`${index + 1}번 추천 코디 새로고침`} title="이 카드의 추천 코디 새로고침" onClick={() => refreshCard(source, tab, index)}><RefreshCw size={17} aria-hidden="true" /></button>
@@ -711,6 +715,8 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
       ...personal.map((outfit) => ({ outfit })),
     ]
     const showRecommendations = recommendations && !isFavorites && weather.status === 'ready'
+    // 날씨나 계정 기록을 불러오는 동안 카드 자리에 스켈레톤 카드를 보여 줍니다.
+    const loadingCards = (recommendations && !isFavorites && weather.status === 'loading') || (!ready && !canRetry && !entries.length)
     const recommendationReason = recommendation.reason ||
       (!hasTemperature || !hasFeelsLikeTemperature ? '추천에 필요한 날씨 정보가 부족합니다.' : '')
 
@@ -741,6 +747,11 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
           )}
           <OutfitCarousel id={prefix + '-cards'} key={`${recommendations}:${key}`}>
             {entries.map((entry) => renderCard(entry, source, tab, recommendation.canRefresh))}
+            {loadingCards && [0, 1, 2].map((slot) => (
+              <div key={'skeleton-' + slot} className="outfit-card outfit-card-skeleton" aria-hidden="true">
+                <i className="skeleton-bar" /><i className="skeleton-bar" /><i className="skeleton-bar" /><i className="skeleton-bar" />
+              </div>
+            ))}
             <button id={prefix + '-add'} type="button" className="outfit-add-card" disabled={!ready || pending} aria-haspopup="dialog" onClick={() => startAdding(source, tab)}>
               <span><span className="outfit-plus"><Plus size={24} aria-hidden="true" /></span>코디 추가</span>
             </button>
@@ -754,18 +765,20 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
 
   return (
     <div className="outfit-view">
-      <OutfitWeather district={district} current={weather.current} status={weather.status} tips={todayRecommendations.recommendation.tips} retry={weather.retry} />
-      {!ready && (
+      <OutfitWeather headingMeta={headingMeta} current={weather.current} status={weather.status} tips={todayRecommendations.recommendation.tips} retry={weather.retry} />
+      {!ready && !canRetry && <p className="outfit-sr-only" role="status">{connectionMessage}</p>}
+      {!ready && canRetry && (
         <div className="outfit-storage-notice">
           <p role="status">{connectionMessage}</p>
-          {canRetry && <button type="button" className="outfit-storage-action" onClick={retry}>다시 시도</button>}
+          {canRetry && <RetryButton label="계정 기록 다시 시도" onRetry={retry} />}
         </div>
       )}
-      {renderList('today')}
+      {/* 스타일 칸과 코디 카드를 회색 띠로 묶습니다(위아래는 흰 배경). */}
+      <div className="outfit-band">{renderList('today')}</div>
       {(!uid || canWrite) && <OutfitCalendar id={calendarId} records={store.records} onOpen={openCalendar} />}
-      {!calendarDate && !editor && !recordSelection && toastStack}
+      {!calendarDate && !editor && !recordSelection && !deleteRequest && toastStack}
       {recordSelection && (
-        <RecordConfirmation onClose={() => setRecordSelection(null)} onConfirm={() => {
+        <ConfirmDialog message="오늘의 옷차림으로 기록하시겠습니까?" onClose={() => setRecordSelection(null)} onConfirm={() => {
           setRecordSelection(null)
           const { entry, tab } = recordSelection
           const current = entry.outfit && store.outfits.find(({ id }) => id === entry.outfit?.id)
@@ -774,12 +787,22 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
             return
           }
           void recordOutfit(readOutfitDate().dateTime, entry, tab)
-        }}>{toastStack}</RecordConfirmation>
+        }}>{toastStack}</ConfirmDialog>
+      )}
+      {deleteRequest && (
+        <ConfirmDialog
+          message={deleteRequest.kind === 'outfit' ? '코디를 삭제하시겠습니까?' : `${shortOutfitDate(deleteRequest.date)}의 옷차림 기록을 삭제하시겠습니까?`}
+          onClose={() => setDeleteRequest(null)}
+          onConfirm={() => {
+            setDeleteRequest(null)
+            if (deleteRequest.kind === 'outfit') void deleteOutfit(deleteRequest.outfitId, deleteRequest.source)
+            else void deleteRecord(deleteRequest.date)
+          }}>{toastStack}</ConfirmDialog>
       )}
       <p className={status.visible && !calendarDate ? 'outfit-error' : 'outfit-sr-only'} role="status">{status.text}</p>
       {calendarDate && (
         <CalendarDialog date={calendarDate} detail={Boolean(record)} pending={pending} onClose={closeCalendar}>
-          {!editor && toastStack}
+          {!editor && !deleteRequest && toastStack}
           {record ? (
             <>
               <article className="outfit-card">
@@ -797,7 +820,7 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, dist
                 <OutfitPieces pieces={record.pieces} />
               </article>
               <footer className="outfit-record-footer">
-                <button type="button" className="outfit-record-delete" disabled={pending} onClick={deleteRecord}>삭제하기</button>
+                <button type="button" className="outfit-record-delete" disabled={pending} onClick={() => setDeleteRequest({ kind: 'record', date: calendarDate })}>삭제하기</button>
               </footer>
             </>
           ) : renderList('picker')}

@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import googleMark from '../assets/google-mark.webp'
+import character from '../assets/wow-character.svg'
 import wordmark from '../assets/wow-wordmark.webp'
 import { loginDescription, loginErrorMessage, signInWithGoogle } from '../auth'
 import { clearPendingAction, savePendingAction } from './pendingOutfitAction'
@@ -32,7 +33,7 @@ export default function LoginRequiredDialog({ action, onCancel, onLogin }: {
 
   async function login() {
     if (action && notice && !savePendingAction(action)) {
-      setNotice('임시 저장에 실패했어요.')
+      setNotice('임시 저장에 실패했습니다.')
       return
     }
     const attempt = ++loginAttempt.current
@@ -57,7 +58,10 @@ export default function LoginRequiredDialog({ action, onCancel, onLogin }: {
       <button className="outfit-login-close" type="button" aria-label="로그인 창 닫기" onClick={dismiss}>
         <X size={20} aria-hidden="true" />
       </button>
-      <img className="outfit-login-logo" src={wordmark} width={793} height={258} alt="WOW" />
+      <div className="outfit-login-brand">
+        <img className="outfit-login-character" src={character} width={120} height={120} alt="" />
+        <img className="outfit-login-logo" src={wordmark} width={793} height={258} alt="WOW" />
+      </div>
       <h2 id={id} tabIndex={-1} ref={heading}>로그인</h2>
       <p className="login-description" id={id + '-description'}>
         {loginDescription.map((line) => <span key={line}>{line}</span>)}

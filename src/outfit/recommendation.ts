@@ -196,9 +196,15 @@ function temperatureGuide(temperature: number | null | undefined) {
   return guides.find(({ below }) => temperature < below)
 }
 
+/** 화면에는 풍속을 반올림해서 보여 주므로, 바람 판단도 같은 숫자로 합니다(2.6 → "3 m/s"면 바람 팁). */
+function shownWindSpeed(windSpeed: number | null | undefined) {
+  return windSpeed != null && Number.isFinite(windSpeed) ? Math.round(windSpeed) : null
+}
+
 export function getWeatherOutingTip({ temperature, windSpeed }: Pick<RecommendationWeather, 'temperature' | 'windSpeed'>) {
-  const windy = windSpeed != null && Number.isFinite(windSpeed) && windSpeed >= limits.wind
-  return temperatureGuide(temperature)?.outingTips[windy ? 1 : 0] ?? '기온을 확인할 수 없습니다. 외출 전에 날씨를 한 번 확인해 주세요.'
+  const speed = shownWindSpeed(windSpeed)
+  const windy = speed != null && speed >= limits.wind
+  return temperatureGuide(temperature)?.outingTips[windy ? 1 : 0] ?? '현재 기온을 확인할 수 없습니다. 외출 전에 날씨를 확인해 주세요.'
 }
 
 type RecommendationWeather = {
@@ -260,8 +266,8 @@ function withRainTip(next: Recommender): Recommender {
 function withWindTip(next: Recommender): Recommender {
   return (weather, settings) => {
     const recommendation = next(weather, settings)
-    const { windSpeed } = weather
-    if (windSpeed == null || !Number.isFinite(windSpeed) || windSpeed < limits.wind) return recommendation
+    const windSpeed = shownWindSpeed(weather.windSpeed)
+    if (windSpeed == null || windSpeed < limits.wind) return recommendation
     const text = windSpeed >= limits.strongWind ? '매우 강한 바람 주의' : '바람 강함'
     recommendation.tips.push({ kind: 'wind', text })
     return recommendation

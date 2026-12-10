@@ -25,10 +25,10 @@ export function validateOutfitDraft(draft: OutfitDraft): { ok: true } | OutfitVa
     return { ok: false, field: 'style', message: '목록에서 코디 스타일을 골라 주세요.' }
   }
   if (!fitsText(draft.title, outfitTitleLimit)) {
-    return { ok: false, field: 'title', message: '코디 이름은 8자까지 입력할 수 있어요.' }
+    return { ok: false, field: 'title', message: '코디 이름은 8자까지 입력할 수 있습니다.' }
   }
   if (draft.showDefaultTitle !== undefined && typeof draft.showDefaultTitle !== 'boolean') {
-    return { ok: false, field: 'title', message: '코디 이름을 다시 확인해 주세요.' }
+    return { ok: false, field: 'title', message: '코디 이름을 다시 한번 확인해 주세요.' }
   }
 
   const { pieces, photo, catalogPhoto } = draft

@@ -8,7 +8,13 @@ export const loginDescription = [
   'Google 계정으로 간편하게 로그인할 수 있어요.',
 ]
 
-let pendingGoogleLogin: Promise<User> | undefined
+/**
+ * 진행 중인 Google 로그인. 짧은 시간 안의 중복 클릭(더블클릭)만 같은 요청으로 묶습니다.
+ * 로그인 창을 닫으면 Firebase가 닫힘을 알아채기까지 몇 초(약 8초)가 걸리는데,
+ * 그동안 다시 누른 클릭을 막지 않도록 일정 시간이 지나면 새 로그인 창을 엽니다(이전 요청은 Firebase가 취소).
+ */
+let pendingGoogleLogin: { promise: Promise<User>; startedAt: number } | undefined
+const duplicateClickWindow = 1500
 
 function googleProvider() {
   const provider = new GoogleAuthProvider()
@@ -18,12 +24,15 @@ function googleProvider() {
 
 export async function signInWithGoogle() {
   if (!auth) throw new FirebaseError('auth/not-configured', 'Firebase login is not configured')
-  if (!pendingGoogleLogin) {
-    pendingGoogleLogin = signInWithPopup(auth, googleProvider()).then(({ user }) => user).finally(() => {
-      pendingGoogleLogin = undefined
-    })
+  if (pendingGoogleLogin && Date.now() - pendingGoogleLogin.startedAt < duplicateClickWindow) return pendingGoogleLogin.promise
+  const current = {
+    startedAt: Date.now(),
+    promise: signInWithPopup(auth, googleProvider()).then(({ user }) => user).finally(() => {
+      if (pendingGoogleLogin === current) pendingGoogleLogin = undefined
+    }),
   }
-  return pendingGoogleLogin
+  pendingGoogleLogin = current
+  return current.promise
 }
 
 export async function reauthenticateWithGoogle(user: User) {
@@ -33,10 +42,10 @@ export async function reauthenticateWithGoogle(user: User) {
 export function loginErrorMessage(error: unknown) {
   switch (error instanceof FirebaseError ? error.code : '') {
     case 'auth/not-configured':
-      return '로그인 설정이 필요해요.'
+      return '로그인 설정이 필요합니다.'
     case 'auth/popup-closed-by-user':
     case 'auth/cancelled-popup-request':
-      return '로그인 창이 닫혔어요.'
+      return '로그인 창이 닫혔습니다.'
     case 'auth/popup-blocked':
       return '팝업 차단을 해제해 주세요.'
     case 'auth/too-many-requests':
@@ -48,8 +57,8 @@ export function loginErrorMessage(error: unknown) {
     case 'auth/unauthorized-domain':
       return '로그인이 제한된 주소예요.'
     case 'auth/operation-not-allowed':
-      return 'Google 로그인이 꺼져 있어요.'
+      return 'Google 로그인이 꺼져 있습니다.'
     default:
-      return '로그인에 실패했어요.'
+      return '로그인에 실패했습니다.'
   }
 }

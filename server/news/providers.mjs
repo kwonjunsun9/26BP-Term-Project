@@ -1,7 +1,7 @@
 import { articleDate, fetchText, plainText, rssItems, valueText, webAddress } from './feedParsing.mjs'
 import { publisherName } from './publisherNames.mjs'
 
-const limit = 5
+const limit = 8
 const recentNewsWindow = 7 * 24 * 60 * 60 * 1000
 const hostOf = address => address?.hostname.replace(/^www\./, '') ?? ''
 

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronDown, CloudSun, LocateFixed, Newspaper, Shirt } from 'lucide-react'
+import { ChevronDown, CloudSun, LocateFixed, MapPin, Newspaper, Shirt } from 'lucide-react'
 import { onAuthStateChanged } from 'firebase/auth'
 import type { User } from 'firebase/auth'
 import { findAdministrativeDistrict } from './administrativeDistrict'
+import character from './assets/wow-character.svg'
 import wordmark from './assets/wow-wordmark.webp'
 import LoginMenu from './LoginMenu'
 import { auth } from './firebase'
@@ -195,11 +196,23 @@ export default function App() {
     ? window.location.pathname + '#news'
     : '#news'
 
+  // 날짜·지역 캡슐: PC는 제목 옆, 모바일은 말풍선 아래에 보입니다(같은 내용을 두 곳에 두고 CSS로 하나만 보여 줌).
+  const outfitHeadingMeta = (
+    <div className="outfit-heading-meta">
+      <OutfitDate />
+      <span className="outfit-location">
+        <MapPin size={16} aria-hidden="true" />
+        {displayedLocation.district}
+      </span>
+    </div>
+  )
+
   return (
     <>
       <header className="app-header">
         <div className="header-inner container">
           <a className="brand" href="#weather" aria-label="WOW" lang="en" translate="no">
+            <img className="brand-character" src={character} width={120} height={120} alt="" />
             <img className="brand-wordmark" src={wordmark} width={793} height={258} alt="" />
           </a>
           <div className="header-actions">
@@ -232,6 +245,7 @@ export default function App() {
           <>
             <div className="page-heading weather-heading">
               <div className="page-title-group">
+                <img className="page-character" src={character} width={120} height={120} alt="" />
                 <h1 id="page-title">{displayedLocation.district}</h1>
                 <button
                   className="locate-button"
@@ -268,30 +282,26 @@ export default function App() {
             </div>
 
             <WeatherPanel position={weatherPosition} fallbackAttempt={fallbackAttempt} />
-            {displayedLocation.district !== '현재 위치' && (
-              <p className="location-credit">
-                행정동 경계 <a href="https://sgis.kostat.go.kr">SGIS</a> (공공누리 제1유형) ·{' '}
-                <a href="https://github.com/vuski/admdongkor">vuski/admdongkor</a> ·{' '}
-                <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
-              </p>
-            )}
           </>
         )}
 
         {page === 'outfit' && (
           <>
             <div className="page-heading">
-              <h1 id="page-title">오늘의 옷차림</h1>
-              <OutfitDate />
+              <div className="page-title-group">
+                <img className="page-character" src={character} width={120} height={120} alt="" />
+                <h1 id="page-title">오늘의 옷차림</h1>
+              </div>
+              {outfitHeadingMeta}
             </div>
 
             {user === undefined ? <p role="status">로그인 상태를 확인하고 있어요.</p> : (
               <OutfitPanel
+                headingMeta={outfitHeadingMeta}
                 key={user ? `account:${user.uid}` : 'guest'}
                 uid={user?.uid}
                 resumeAfterLogin={Boolean(user && user.uid === pendingOutfitUid)}
                 onOutfitLogin={setPendingOutfitUid}
-                district={displayedLocation.district}
                 position={weatherPosition}
                 fallbackAttempt={fallbackAttempt}
               />

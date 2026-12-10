@@ -8,7 +8,7 @@
   gap: .54rem;
   min-height: 2.25rem;
   padding: .25rem .8rem;
-  border: 1px solid #c5d2e8;
+  border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface);
   color: var(--ink);
@@ -28,6 +28,24 @@
   color: var(--accent);
 }
 
+/* 옷차림 화면 배경: 위(제목·날씨)와 아래(기록하기)는 흰색, 가운데 코디 구역은 회색 띠 */
+:root:has(.outfit-page) { background: var(--surface); }
+.outfit-band {
+  position: relative;
+  isolation: isolate;
+  margin-block-start: clamp(1.5rem, 3vw, 2.25rem);
+  padding-block: clamp(1.25rem, 2.5vw, 2rem) clamp(1.75rem, 3.5vw, 2.75rem);
+}
+.outfit-band::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--canvas);
+  box-shadow: 0 0 0 100vmax var(--canvas);
+  clip-path: inset(0 -100vmax);
+  content: '';
+}
+.outfit-band > .outfit-tabs:first-child { margin-block-start: 0; }
 .outfit-view {
   --outfit-head: 2.2rem;
   --outfit-piece-gap: .75rem;
@@ -39,96 +57,264 @@
   .outfit-view { --outfit-overlay-top: calc(5rem + env(safe-area-inset-top)); }
 }
 
-.outfit-weather {
-  overflow: hidden;
+/* 제목 옆 날짜·지역 캡슐 묶음. 모바일에서는 말풍선 아래 복사본만 보여 줍니다. */
+.outfit-heading-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.outfit-meta-mobile { display: none; }
+/* 제목 옆 위치 캡슐: 날짜 캡슐과 같은 모양입니다. */
+.outfit-location {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 2.25rem;
+  padding: .25rem .9rem .25rem .75rem;
   border: 1px solid var(--border);
-  border-radius: 1.1rem;
+  border-radius: 999px;
   background: var(--surface);
+  font-size: .94rem;
+  font-weight: 650;
 }
-
-.outfit-weather-main {
+.outfit-location > svg { flex: none; }
+/* 외출 팁 말풍선(왼쪽)과 날씨 수치 원 4개(오른쪽)가 한 줄에 놓입니다. */
+.outfit-weather-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: .75rem 1.5rem;
-  padding: .85rem 1.15rem;
+  gap: 1rem 1.5rem;
+  margin: -.25rem 0 1.5rem;
 }
-
-.outfit-district { display: flex; align-items: center; gap: .7rem; }
-.outfit-district > svg { flex: none; color: var(--accent); }
-.outfit-district strong { font-size: clamp(1.25rem, 2vw, 1.45rem); letter-spacing: -.035em; }
-.outfit-weather-metrics {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(4.75rem, 1fr));
-  margin: 0;
-  text-align: center;
+/* 제목 옆 해 캐릭터가 말하는 말풍선입니다. 말풍선은 문장 길이만큼만 커집니다. */
+.outfit-speaker {
+  --outfit-tail-x: calc(3.75rem / 2);
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-top: -.25rem;
 }
-
-.outfit-weather-metrics div { padding-inline: .55rem; }
-.outfit-weather-metrics div + div { border-inline-start: 1px solid var(--border); }
-.outfit-weather-metrics dt { color: var(--muted); font-size: .75rem; white-space: nowrap; }
-.outfit-weather-metrics dd { margin: .1rem 0 0; font-weight: 750; white-space: nowrap; }
-
-.outfit-weather-tips {
+/* 메시지 앱처럼 첫째 줄과 둘째 줄을 각각 둥근 네모 말풍선에 담습니다. 바탕은 선택된 데일리룩 칸과 같은 색입니다. */
+.outfit-comment {
+  --outfit-bubble-fill: var(--point-soft);
+  --outfit-bubble-line: #a3a3a3;
+  --outfit-bubble-border: 1.5px;
+  position: relative;
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  align-items: baseline;
-  gap: .85rem;
-  padding: .7rem 1.15rem;
-  border-top: 1px solid var(--border);
-  background: var(--accent-soft);
+  flex: 0 1 auto;
+  justify-items: start;
+  gap: 6px;
+  min-width: 0;
+}
+.outfit-speaker > .outfit-comment { gap: 6px; }
+.outfit-comment > .outfit-bubble {
+  display: block;
+  width: fit-content;
+  max-width: min(100%, 22rem);
+  padding: .7rem 1.05rem;
+  border: var(--outfit-bubble-border) solid var(--outfit-bubble-line);
+  border-radius: 1rem;
+  background: var(--outfit-bubble-fill);
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+.outfit-comment > strong.outfit-bubble { font-weight: 700; }
+.outfit-comment > span.outfit-bubble { color: #444; font-weight: 500; }
+/* 둘째 말풍선은 타이핑이 둘째 줄에 닿을 때 나타납니다. 자리는 미리 잡아 두어 아래 내용이 밀리지 않습니다. */
+.outfit-comment > .outfit-bubble[data-pending] { visibility: hidden; }
+/* 말풍선 꼬리: 해 캐릭터 바로 아래에서 위로 휘어 올라갑니다(테두리색 꼬리 위에 바탕색 꼬리를 테두리 두께만큼 안쪽으로 겹침). */
+.outfit-comment::before, .outfit-comment::after {
+  position: absolute;
+  z-index: 1;
+  content: '';
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 14'%3E%3Cpath d='M16 14C10 12.5 6.5 8 5 0 3.8 6.5 2 10.5 0 14Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 14'%3E%3Cpath d='M16 14C10 12.5 6.5 8 5 0 3.8 6.5 2 10.5 0 14Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+.outfit-comment::before {
+  inset-block-start: -12px;
+  inset-inline-start: calc(var(--outfit-tail-x) - 8px);
+  width: 16px;
+  height: 14px;
+  background: var(--outfit-bubble-line);
+}
+.outfit-comment::after {
+  inset-block-start: calc(-12px + var(--outfit-bubble-border) * 1.6);
+  inset-inline-start: calc(var(--outfit-tail-x) - 8px + var(--outfit-bubble-border));
+  width: calc(16px - var(--outfit-bubble-border) * 2);
+  height: calc(14px - var(--outfit-bubble-border) * 1.6 + 1px);
+  background: var(--outfit-bubble-fill);
+}
+/* 말풍선이 해 캐릭터 쪽(왼쪽 위)에서 살짝 튀어 오르듯 나타납니다. */
+@media (prefers-reduced-motion: no-preference) {
+  .outfit-comment::before, .outfit-comment::after { transform-origin: 30% 0; animation: outfit-tail-in .28s cubic-bezier(.34, 1.4, .64, 1) both; }
+  .outfit-comment > .outfit-bubble:not([data-pending]) { transform-origin: 1.4rem 0; animation: outfit-bubble-in .34s cubic-bezier(.34, 1.4, .64, 1) both; }
+}
+@keyframes outfit-bubble-in { from { opacity: 0; transform: translateY(-4px) scale(.85); } }
+@keyframes outfit-tail-in { from { opacity: 0; transform: scale(.3); } }
+/* 말풍선 안 오류: 문구와 다시 시도 아이콘을 한 줄에 */
+.outfit-comment > .outfit-comment-error { display: flex; align-items: center; gap: .75rem; font-size: 1.02rem; font-weight: 650; }
+.outfit-comment-error .retry-spin { width: 2.25rem; height: 2.25rem; }
+.outfit-comment-full { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* 날씨를 불러오는 동안 보여 주는 회색 막대 두 줄입니다. */
+/* 불러오는 중인 코디 카드 */
+.outfit-card-skeleton { display: grid; align-content: start; gap: .75rem; padding-top: 1.1rem; }
+.outfit-card-skeleton .skeleton-bar:nth-child(1) { width: 45%; height: 1.1rem; }
+.outfit-card-skeleton .skeleton-bar:nth-child(2) { width: 100%; height: auto; aspect-ratio: 1; border-radius: .75rem; }
+.outfit-card-skeleton .skeleton-bar:nth-child(3) { width: 80%; }
+.outfit-card-skeleton .skeleton-bar:nth-child(4) { width: 55%; }
+.outfit-comment > .outfit-comment-skeleton { display: grid; gap: .55rem; width: 15rem; max-width: 100%; padding-block: .95rem; }
+.outfit-comment-skeleton i {
+  display: block;
+  height: .8rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ececec 25%, #f6f6f6 50%, #ececec 75%) 0 0 / 200% 100%;
+}
+.outfit-comment-skeleton i:first-child { width: 70%; height: .95rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .outfit-comment-skeleton i { animation: outfit-skeleton-shine 1.2s linear infinite; }
+}
+@keyframes outfit-skeleton-shine { to { background-position: -200% 0; } }
+/* 아직 타이핑되지 않은 글자는 자리만 차지해 말풍선 크기가 흔들리지 않게 합니다. */
+.typing-rest { visibility: hidden; }
+.typing-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-inline: 1px;
+  background: var(--ink);
+  vertical-align: -.12em;
+  animation: typing-caret-blink .8s steps(1) infinite;
+}
+@keyframes typing-caret-blink { 50% { opacity: 0; } }
+/* 오른쪽: 비·바람·미세먼지 팁(세로로 1·2·3)과 날씨 수치 원 4개입니다. */
+.outfit-weather-side { display: flex; align-items: center; gap: 1.25rem; margin-inline-start: auto; }
+.outfit-weather-chips {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  margin: .5rem 0 0;
+  padding: 0;
+  list-style: none;
   font-size: .82rem;
 }
-
-.outfit-weather-tips > strong { white-space: nowrap; }
-.outfit-tips-content, .outfit-weather-chips { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; }
-.outfit-tips-content { word-break: keep-all; overflow-wrap: anywhere; }
-.outfit-tips-content p { font-weight: 400; color: #304a6f; }
 .outfit-weather-chips li {
   display: flex;
   align-items: center;
   gap: .35rem;
-  padding: .2rem .45rem;
-  border: 1px solid #dce6f7;
-  border-radius: .45rem;
+  padding: .3rem .7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
   background: var(--surface);
-  color: #304a6f;
+  color: var(--ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.outfit-weather-chips svg { flex: none; color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .outfit-weather-chips li { animation: outfit-chip-in .3s ease-out backwards; }
+  .outfit-weather-chips li:nth-child(2) { animation-delay: .08s; }
+  .outfit-weather-chips li:nth-child(3) { animation-delay: .16s; }
+}
+@keyframes outfit-chip-in { from { opacity: 0; transform: translateY(.25rem); } }
+/* 현재 온도·체감온도·강수확률·바람을 각각 원 안에 보여 줍니다. */
+.outfit-weather-metrics {
+  display: flex;
+  gap: .625rem;
+  margin: 0;
+  text-align: center;
 }
 
-.outfit-weather-chips svg { flex: none; color: var(--accent); }
+/* 아래가 열린 둥근 게이지. 값은 가운데, 이름(현재 온도 등)은 열린 아래쪽에 둡니다. */
+.outfit-weather-metrics div {
+  position: relative;
+  display: grid;
+  place-content: center;
+  width: 4.75rem;
+  aspect-ratio: 1;
+}
+.outfit-gauge { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.outfit-gauge circle { fill: none; stroke: #e4e4e4; stroke-width: 7; stroke-linecap: round; }
+.outfit-gauge .outfit-gauge-value { stroke: var(--ink); }
+/* 화면이 열리면 검은 호가 0에서 값까지 차오르고, 값이 바뀌면 부드럽게 따라갑니다. */
+@media (prefers-reduced-motion: no-preference) {
+  .outfit-gauge .outfit-gauge-value {
+    animation: outfit-gauge-fill 1.1s cubic-bezier(.33, 1, .68, 1) both;
+    transition: stroke-dasharray .6s cubic-bezier(.22, 1, .36, 1);
+  }
+  .outfit-weather-metrics div:nth-child(2) .outfit-gauge-value { animation-delay: .08s; }
+  .outfit-weather-metrics div:nth-child(3) .outfit-gauge-value { animation-delay: .16s; }
+  .outfit-weather-metrics div:nth-child(4) .outfit-gauge-value { animation-delay: .24s; }
+}
+@keyframes outfit-gauge-fill { from { stroke-dasharray: 0 100; } }
+.outfit-weather-metrics dt {
+  position: absolute;
+  inset-block-end: .1rem;
+  inset-inline-start: 50%;
+  line-height: 1;
+  transform: translateX(-50%);
+}
+.outfit-weather-metrics dd { position: relative; margin-block-start: -.2rem !important; }
+.outfit-weather-metrics dt { color: var(--muted); font-size: .7rem; font-weight: 650; white-space: nowrap; }
+.outfit-weather-metrics dd { margin: .1rem 0 0; font-size: .9rem; font-weight: 750; white-space: nowrap; }
 
-.outfit-gender {
-  display: inline-flex;
-  gap: .2rem;
+
+/* 두 칸 중 하나를 고르는 선택 버튼(남성·여성, 월별·주별)입니다.
+   선택된 칸 뒤에 데일리룩 칸과 같은 판(연한 포인트 배경 + 바깥 틀과 같은 회색 테두리, ::before)을 깔고, 다른 칸을 누르면 판이 옆으로 미끄러져 갑니다. */
+.outfit-gender, .outfit-calendar-switch {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
   padding: .2rem;
   border: 1px solid var(--border);
-  border-radius: .65rem;
+  border-radius: var(--control-radius);
   background: var(--surface);
 }
-
-.outfit-gender button {
+.outfit-gender::before, .outfit-calendar-switch::before {
+  position: absolute;
+  inset-block: .2rem;
+  inset-inline-start: .2rem;
+  box-sizing: border-box;
+  width: calc(50% - .2rem);
+  border: 2px solid var(--border);
+  border-radius: .45rem;
+  background: var(--point-soft);
+  content: '';
+}
+.outfit-gender:has(> button:last-child[aria-pressed=true])::before,
+.outfit-calendar-switch:has(> button:last-child[aria-pressed=true])::before { transform: translateX(100%); }
+.outfit-gender button, .outfit-calendar-switch button {
+  position: relative;
   min-height: 2.15rem;
-  padding: .35rem .9rem;
+  padding: .3rem .95rem;
   border: 0;
   border-radius: .45rem;
   background: transparent;
   color: var(--muted);
   font-size: .85rem;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
-
-.outfit-gender button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); }
+.outfit-gender button:not([aria-pressed=true]):hover, .outfit-calendar-switch button:not([aria-pressed=true]):hover { color: var(--ink); }
+.outfit-gender button[aria-pressed=true], .outfit-calendar-switch button[aria-pressed=true] { color: var(--ink); font-weight: 800; }
+@media (prefers-reduced-motion: no-preference) {
+  .outfit-gender::before, .outfit-calendar-switch::before { transition: transform .32s cubic-bezier(.3, 1.25, .5, 1), background-color .2s; }
+  .outfit-gender button, .outfit-calendar-switch button { transition: color .2s; }
+}
+/* 로그인 전처럼 고를 수 없을 때는 회색으로 둡니다. */
 .outfit-gender:has(button:disabled) { background: #f6f8fb; }
+.outfit-gender:has(button:disabled)::before { border-color: #cfd5df; background: #e9edf3; box-shadow: none; }
 .outfit-gender button:disabled { color: #687489; cursor: default; }
-.outfit-gender button:disabled[aria-pressed=true] { background: #e9edf3; color: #606d82; }
+.outfit-gender button:disabled[aria-pressed=true] { color: #4d586b; }
 .outfit-empty { margin: .3rem 0 .8rem; color: var(--muted); font-size: .88rem; }
 
 .outfit-tabs {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(5.5rem, 1fr);
-  gap: .65rem;
+  gap: 1rem;
   margin: .9rem -.25rem .4rem;
   padding: .25rem;
   overflow-x: auto;
@@ -145,25 +331,30 @@
   display: grid;
   place-items: center;
   align-content: center;
-  gap: .3rem;
-  min-height: 4.5rem;
+  gap: .875rem;
+  min-height: 7.5rem;
   padding: .55rem;
   border: 1px solid var(--border);
-  border-radius: .8rem;
+  border-radius: var(--control-radius);
   background: var(--surface);
   color: var(--ink);
-  font-size: .85rem;
-  font-weight: 700;
+  font-size: .8125rem;
+  font-weight: 650;
   cursor: pointer;
 }
 
+.outfit-tabs button svg { width: 2.25rem; height: 2.25rem; stroke-width: 1.4; }
+/* 선택된 스타일 칸: 포인트 색 테두리 + 연한 포인트 배경 */
 .outfit-tabs button[aria-selected=true] {
-  border-color: #7293d6;
-  background: var(--accent-soft);
-  color: var(--accent);
+  border-color: var(--point);
+  box-shadow: inset 0 0 0 1px var(--point);
+  background: var(--point-soft);
+  color: var(--ink);
+  font-weight: 750;
 }
 
-.outfit-tabs button:hover, .outfit-toggle:hover { border-color: #8ba6da; }
+.outfit-tabs button:hover { border-color: #b5b5b5; }
+.outfit-toggle:hover { border-color: #8ba6da; }
 .outfit-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -200,7 +391,7 @@
   min-height: 2.65rem;
   padding: .35rem var(--outfit-toggle-padding);
   border: 1px solid var(--border);
-  border-radius: .7rem;
+  border-radius: var(--control-radius);
   background: linear-gradient(105deg, #f7faff, #faf8ff 62%, var(--surface));
   color: var(--outfit-ai-indigo);
   font-size: .82rem;
@@ -232,13 +423,15 @@
 }
 
 .outfit-toggle-track::before { content: ''; width: 16px; height: 16px; border-radius: 50%; background: white; }
-.outfit-toggle[aria-checked=true] .outfit-toggle-track { background: var(--accent); }
+/* AI 추천 코디는 흑백 화면에서 예외로 원래 파랑을 씁니다. */
+.outfit-toggle[aria-checked=true] .outfit-toggle-track { background: #244fa8; }
 .outfit-toggle[aria-checked=true] .outfit-toggle-track::before { transform: translateX(14px); }
 
 .outfit-ai-info-button {
   position: absolute;
   inset-inline-end: calc(var(--outfit-toggle-padding) + var(--outfit-toggle-track-width) + 6px);
-  top: 50%;
+  /* 한글 글자의 눈으로 보이는 중심에 맞춰 1px 내립니다. */
+  top: calc(50% + 1px);
   transform: translateY(-50%);
   display: grid;
   place-items: center;
@@ -325,10 +518,14 @@
   .outfit-ai-info-bubble { border: 1px solid CanvasText; background: Canvas; color: CanvasText; }
 }
 
-.outfit-carousel-shell { position: relative; }
+/* 코디 카드 줄: 회색 페이지 위에 흰 카드 */
+.outfit-carousel-shell {
+  position: relative;
+  margin-block: 1.5rem 2.25rem;
+}
 .outfit-carousel {
   display: flex;
-  gap: .875rem;
+  gap: 1.5rem;
   overflow-x: auto;
   margin-inline: -.25rem;
   padding: .25rem;
@@ -349,11 +546,11 @@
 .outfit-card, .outfit-add-card {
   flex: 0 0 calc((100% - 2.375rem) / 3.62);
   min-width: 14.875rem;
-  border-radius: 1rem;
+  border-radius: var(--panel-radius);
   scroll-snap-align: start;
 }
 
-.outfit-card { border: 1px solid var(--border); padding: 0 .875rem .875rem; background: var(--surface); }
+.outfit-card { border: 1px solid var(--border); padding: .375rem 1.25rem 1.25rem; background: var(--surface); }
 .outfit-card-heading {
   display: flex;
   align-items: center;
@@ -375,7 +572,8 @@
 
 .outfit-card-heading h2 {
   min-width: 0;
-  font-size: .95rem;
+  font-size: 1.0625rem;
+  font-weight: 750;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
@@ -399,16 +597,16 @@
 
 .outfit-icon-button:hover { color: var(--accent); background: var(--accent-soft); }
 .outfit-remove:hover { color: #a02840; background: transparent; }
-.outfit-star[aria-pressed=true] svg { fill: #527ace; color: var(--accent); }
+.outfit-star[aria-pressed=true] svg { fill: var(--ink); color: var(--ink); }
 
 .outfit-photo {
   display: grid;
   place-items: center;
   aspect-ratio: 1;
   overflow: hidden;
-  border-radius: .65rem;
-  background: #edf2fa;
-  color: #6080b2;
+  border-radius: var(--control-radius);
+  background: var(--surface-subtle);
+  color: var(--muted);
 }
 
 .outfit-photo-sheet { background-size: 300% 200%; background-repeat: no-repeat; }
@@ -443,8 +641,8 @@
 .outfit-add-card {
   display: grid;
   padding: 0;
-  border: 2px dashed #98afd4;
-  background: #eaf0f880;
+  border: 1.5px dashed #cfcfcf;
+  background: var(--surface);
   color: var(--accent);
   font-weight: 760;
   cursor: pointer;
@@ -460,8 +658,9 @@
 }
 
 .outfit-add-card > span { display: grid; grid-area: 1/1; place-self: center; justify-items: center; gap: .5rem; }
-.outfit-add-card:hover, .outfit-upload:hover { border-color: var(--accent); background: #e7effe; }
-.outfit-plus { display: grid; place-items: center; width: 3.15rem; height: 3.15rem; border-radius: 50%; background: #e2ebff; }
+.outfit-add-card:hover, .outfit-upload:hover { border-color: var(--accent); background: var(--surface-subtle); }
+/* 코디 추가 +: 달력 날짜에 마우스를 올렸을 때의 +와 같은 점선 원입니다. */
+.outfit-plus { display: grid; place-items: center; width: 3.15rem; height: 3.15rem; border: 1px dashed var(--point); border-radius: 50%; background: var(--point-soft); color: var(--ink); }
 .outfit-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .outfit-dialog {
@@ -469,10 +668,10 @@
   max-height: calc(100dvh - 1.5rem);
   padding: 1.15rem;
   border: 1px solid var(--border);
-  border-radius: 1.1rem;
+  border-radius: var(--panel-radius);
   background: var(--surface);
   color: var(--ink);
-  box-shadow: 0 1.2rem 4.5rem #14295040;
+  box-shadow: 0 1.2rem 4.5rem #00000033;
 }
 
 .outfit-dialog::backdrop { background: #202f4c75; }
@@ -614,12 +813,15 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: .45rem .75rem;
+  justify-content: center;
+  gap: .6rem .9rem;
+  text-align: center;
   padding: .65rem .85rem;
   border: 1px solid var(--border);
   border-radius: .7rem;
   background: var(--surface);
-  font-size: .86rem;
+  font-size: 1rem;
+  font-weight: 650;
   margin-block: .85rem;
 }
 .outfit-storage-action {
@@ -633,19 +835,20 @@
 }
 .outfit-storage-action:disabled { opacity: .6; cursor: default; }
 
+/* 로그인 창: 흰 바탕 위쪽에 해 캐릭터 + 검은 WOW 로고를 둡니다. */
 .outfit-dialog.outfit-login-dialog {
   position: fixed;
   inset: 0;
-  width: min(30.625rem, calc(100% - 2.125rem));
+  width: min(25rem, calc(100% - 2.125rem));
   max-height: calc(100dvh - 2.25rem);
   margin: auto;
-  padding: 1.6875rem 2.125rem 2.0625rem;
-  border-color: #e2e8f0;
-  border-radius: 1.125rem;
-  background: #fff;
+  padding: 1.5rem 1.75rem 1.75rem;
+  border-color: var(--border);
+  border-radius: var(--panel-radius);
+  background: var(--surface);
   box-shadow: 0 1.375rem 3.875rem #14213b44, 0 .25rem .75rem #14213b14;
 }
-.outfit-login-dialog::backdrop { background: #16253f72; }
+.outfit-login-dialog::backdrop { background: #00000066; }
 .outfit-login-close {
   position: absolute;
   inset-block-start: .5rem;
@@ -656,38 +859,40 @@
   height: 2.75rem;
   padding: 0;
   border: 0;
-  border-radius: .5rem;
+  border-radius: var(--control-radius);
   background: transparent;
-  color: #65748b;
+  color: var(--muted);
   cursor: pointer;
 }
-.outfit-login-close:hover { background: #f0f4fa; color: var(--ink); }
-.outfit-login-logo { display: block; width: 5.4375rem; height: auto; margin: 0 auto 3.0625rem; }
-.outfit-login-dialog h2 { font-size: 1.75rem; line-height: 1.28; letter-spacing: -.05em; outline: none; }
-.outfit-login-dialog :is(.login-description, .login-notice) { font-size: .9375rem; }
+.outfit-login-close:hover { background: var(--surface-subtle); color: var(--ink); }
+.outfit-login-brand { display: flex; align-items: center; justify-content: center; gap: .45rem; margin: 0 auto 1.5rem; }
+.outfit-login-character { width: 3rem; height: auto; }
+.outfit-login-logo { display: block; width: 5.5rem; height: auto; }
+.outfit-login-dialog h2 { font-size: 1.625rem; line-height: 1.28; letter-spacing: -.03em; outline: none; }
+.outfit-login-dialog :is(.login-description, .login-notice) { font-size: .95rem; }
 .outfit-login-dialog .login-description {
-  margin: .75rem 0 1.6875rem;
+  margin: .5rem 0 1rem;
   color: #47576e;
   line-height: 1.75;
   text-wrap: wrap;
 }
 .outfit-login-dialog .outfit-login-button {
-  min-height: 3.5rem;
-  gap: .6875rem;
-  padding: .625rem 1rem;
-  border-color: #a7b4c7;
-  border-radius: .8125rem;
+  min-height: 3.25rem;
+  gap: .55rem;
+  padding: .4rem .65rem;
+  border-color: #d4d4d4;
+  border-radius: var(--control-radius);
   background: #fff;
-  font-size: 1.0625rem;
+  font-size: 1rem;
 }
-.outfit-login-dialog .outfit-login-button:hover { background: #f6f8fc; border-color: #8093af; }
+.outfit-login-dialog .outfit-login-button:hover { background: var(--surface-subtle); border-color: var(--ink); }
 .outfit-login-dialog .login-notice { margin-block-start: .625rem; }
 
 @media (max-width: 37.5rem) {
-  .outfit-dialog.outfit-login-dialog { padding: 1.5rem 1.4375rem 1.6875rem; }
-  .outfit-login-logo { width: 4.9375rem; margin-bottom: 2.5625rem; }
+  .outfit-dialog.outfit-login-dialog { padding: 1.5rem 1.25rem 1.6875rem; }
+  .outfit-login-brand { margin-bottom: 1.75rem; }
   .outfit-login-dialog h2 { font-size: 1.625rem; }
-  .outfit-login-dialog :is(.login-description, .login-notice) { font-size: .8125rem; }
+  .outfit-login-dialog :is(.login-description, .login-notice) { font-size: .875rem; }
   .outfit-login-dialog .login-description { margin-bottom: 1.4375rem; }
   .outfit-login-dialog .outfit-login-button { font-size: 1rem; }
 }
@@ -881,14 +1086,26 @@
 
 @media (max-width: 46rem) {
   .outfit-page > .page-heading { column-gap: .6rem; }
+  /* 모바일: 제목은 한 줄을 다 쓰고, 날짜와 지역은 그 아래 줄에 나란히 둡니다. */
+  .outfit-page > .page-heading > .outfit-heading-meta { display: none; }
+  .outfit-meta-mobile { display: block; flex-basis: 100%; }
+  .outfit-meta-mobile .outfit-heading-meta { gap: .6rem; }
+  .outfit-speaker { --outfit-tail-x: calc(2.75rem / 2); }
+  /* 모바일: 둘째 말풍선을 첫째 말풍선 오른쪽에 둡니다. 한 줄에 다 들어가지 않으면 아래 줄로 내려갑니다. */
+  .outfit-speaker > .outfit-comment { display: flex; flex-wrap: wrap; align-items: flex-start; }
   .outfit-date { gap: .4rem; min-height: 1.95rem; padding: .2rem .63rem; font-size: .82rem; }
   .outfit-date-calendar { transform: scale(.9); }
-  .outfit-weather-main { align-items: flex-start; flex-direction: column; padding: .75rem; }
-  .outfit-weather-metrics { width: 100%; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .outfit-weather-metrics div { padding-inline: .15rem; }
-  .outfit-weather-tips { padding-inline: .75rem; }
-  .outfit-tabs { gap: .45rem; }
-  .outfit-tabs button { min-height: 4.1rem; }
+  /* 모바일: 팁은 날씨 수치 원 아래에 가로로 놓습니다. */
+  .outfit-weather-side { flex-direction: column; align-items: flex-start; gap: .75rem; width: 100%; margin-inline-start: 0; }
+  .outfit-weather-chips { order: 1; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; margin: 0; }
+  /* 화면이 넓어져도 원 사이가 너무 벌어지지 않게 최대 너비를 둡니다. */
+  .outfit-weather-metrics { width: 100%; max-width: 22rem; justify-content: space-between; gap: .25rem; }
+  .outfit-weather-metrics div { width: 4.25rem; }
+  .outfit-weather-metrics dt { font-size: .625rem; }
+  .outfit-tabs { grid-auto-columns: 6.25rem; gap: .6rem; }
+  .outfit-tabs button { min-height: 6.25rem; gap: .55rem; font-size: .8rem; }
+  .outfit-tabs button svg { width: 2rem; height: 2rem; }
+  .outfit-card { padding-inline: 1rem; }
   .outfit-card, .outfit-add-card { flex-basis: min(17.5rem, 79%); min-width: 0; }
   .outfit-today-card .outfit-card-heading { padding-block: .1875rem .25rem; }
   .outfit-today-card .outfit-card-heading-label { flex-basis: 100%; }

@@ -50,7 +50,8 @@ const defaultPreferences: RecommendationPreferences = { recommendations: true, g
 const defaultOutfitTitle = '내 코디'
 
 export function outfitDisplayTitle(outfit: Pick<PersonalOutfit, 'title' | 'showDefaultTitle' | 'recommendationId'>) {
-  return outfit.title || (outfit.showDefaultTitle || outfit.recommendationId ? defaultOutfitTitle : '')
+  // 이름 없이 저장한 코디는 '내 코디'로 보여 줍니다.
+  return outfit.title || defaultOutfitTitle
 }
 
 export function sameOutfitPieces(first: Pieces, second: Pieces) {
