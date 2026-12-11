@@ -47,4 +47,4 @@ async function serveApp(req, res) {
 const port = Number(process.env.PORT ?? 3000)
 createServer((req, res) => {
   void weatherMiddleware(req, res, () => newsMiddleware(req, res, () => serveApp(req, res))).catch(() => res.writeHead(400).end())
-}).listen(port, '0.0.0.0', () => console.log(`오늘뭐입지? http://localhost:${port}`))
+}).listen(port, '0.0.0.0', () => console.log(`WOW http://localhost:${port}`))
