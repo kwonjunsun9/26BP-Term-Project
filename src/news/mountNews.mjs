@@ -449,7 +449,15 @@ export function mountNews(root) {
 
   function initPortalPicker(onSelect) {
     const picker = root.querySelector('#keyword-portal-picker');
-    const trigger = picker.querySelector('summary');
+    const trigger = picker.querySelector('.keyword-portal-trigger');
+    const list = picker.querySelector('.keyword-portal-options');
+    // <details> 대신 버튼으로 목록을 여닫는다. iOS Safari는 <details> 밖으로 튀어나온 목록의 터치를 받지 못할 때가 있다.
+    const setOpen = open => {
+      picker.toggleAttribute('data-open', open);
+      trigger.setAttribute('aria-expanded', String(open));
+      list.hidden = !open;
+    };
+    trigger.addEventListener('click', () => setOpen(list.hidden));
     const triggerIcon = trigger.querySelector('img');
     const triggerName = trigger.querySelector('.keyword-portal-name');
     // 포털 선택 버튼 너비를 위 '실시간 인기 검색어' 제목 너비와 같게 맞춘다(글자가 더 길면 내용만큼).
@@ -518,17 +526,17 @@ export function mountNews(root) {
       } catch {
         // The selection still applies on this page.
       }
-      picker.open = false;
+      setOpen(false);
       trigger.focus();
     }));
     picker.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || !picker.open) return;
+      if (event.key !== 'Escape' || list.hidden) return;
       event.preventDefault();
-      picker.open = false;
+      setOpen(false);
       trigger.focus();
     });
     const dismissPicker = event => {
-      if (picker.open && !event.composedPath().includes(picker)) picker.open = false;
+      if (!list.hidden && !event.composedPath().includes(picker)) setOpen(false);
     };
     document.addEventListener('click', dismissPicker, { signal });
     document.addEventListener('focusin', dismissPicker, { signal });
