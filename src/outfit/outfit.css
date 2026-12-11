@@ -745,6 +745,8 @@
 .outfit-plus { display: grid; place-items: center; width: 3.15rem; height: 3.15rem; border: 1px dashed var(--point); border-radius: 50%; background: var(--point-soft); color: var(--ink); }
 .outfit-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+/* 마우스·터치로 연 창은 창 자체에 초점이 가므로, 창 둘레에는 테두리를 그리지 않는다. */
+.outfit-dialog:focus { outline: none; }
 .outfit-dialog {
   width: min(30rem, calc(100% - 1.5rem));
   max-height: calc(100dvh - 1.5rem);

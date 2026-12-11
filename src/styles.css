@@ -1264,17 +1264,19 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
   .navigation a[aria-current='page'] { background: #fff; color: var(--header-bg); font-weight: 750; }
 
   /* 메뉴가 열리면 아래 화면을 살짝 어둡게 하고, 누르면 닫힌다. */
+  /* 닫혀 있을 때는 바탕색을 아예 두지 않는다. Safari(iOS 26)는 화면 아래 끝에 닿은 고정 요소의 바탕색으로
+     하단 주소창 뒤를 칠해서, 투명도만 0으로 두면 주소창 뒤가 검게 보였다. */
   .menu-scrim {
     position: fixed;
     z-index: -2;
     inset: 0;
     display: block;
-    background: #0000004d;
-    opacity: 0;
+    background-color: transparent;
     pointer-events: none;
-    transition: opacity .2s ease;
+    visibility: hidden;
+    transition: background-color .2s ease, visibility 0s linear .2s;
   }
-  .app-header[data-menu-open] .menu-scrim { opacity: 1; pointer-events: auto; }
+  .app-header[data-menu-open] .menu-scrim { background-color: #0000004d; pointer-events: auto; visibility: visible; transition-delay: 0s; }
 }
 @media (max-width: 46rem) and (prefers-reduced-motion: reduce) {
   .navigation, .menu-scrim, .menu-toggle-icon line { transition: none; }

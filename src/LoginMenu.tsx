@@ -69,6 +69,8 @@ export default function LoginMenu({ user }: { user: User | null | undefined }) {
         setMode('click')
         await signInWithGoogle()
       }
+      // 로그인·로그아웃이 끝나면 화면을 한 번 새로고침해서, 모든 화면이 바뀐 계정 상태로 처음부터 그려지게 한다.
+      window.location.reload()
     } catch (error) {
       if (user) setNotice('로그아웃하지 못했습니다. 다시 시도해 주세요.')
       else if (attempt === loginAttempt.current) setNotice(loginErrorMessage(error))

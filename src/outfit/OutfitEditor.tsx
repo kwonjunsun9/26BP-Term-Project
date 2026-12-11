@@ -74,7 +74,10 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, pe
     const element = dialog.current
     if (element && !element.open) {
       element.showModal()
-      styleSelect.current?.focus()
+      // 키보드로 열었을 때만 첫 칸(스타일)에 초점을 둔다. 마우스·터치로 열면 창 자체에 초점을 둬서
+      // 스타일 칸이 눌린 것처럼 테두리가 생기지 않게 한다(main.tsx가 마지막 입력 방식을 data-input에 적는다).
+      if (document.documentElement.dataset.input === 'keyboard') styleSelect.current?.focus()
+      else element.focus({ preventScroll: true })
     }
     return () => { photoRequest.current += 1 }
   }, [])
@@ -132,7 +135,7 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, pe
   }
 
   return (
-    <dialog ref={dialog} className="outfit-dialog" aria-labelledby={id}
+    <dialog ref={dialog} className="outfit-dialog" tabIndex={-1} aria-labelledby={id}
       onCancel={(event) => { if (pending) event.preventDefault() }}
       onClose={(event) => { if (event.target === event.currentTarget) onClose() }}>
       {notices}

@@ -41,7 +41,13 @@ export default function LoginRequiredDialog({ action, onCancel, onLogin }: {
     setNotice('')
     try {
       const user = await signInWithGoogle()
-      if (attempt === loginAttempt.current && action) onLogin(user.uid)
+      if (attempt !== loginAttempt.current) return
+      if (action) {
+        onLogin(user.uid)
+        return
+      }
+      // 로그인 전에 누른 버튼은 이어서 실행하지 않으므로, 상단 로그인과 같이 화면을 한 번 새로고침한다.
+      window.location.reload()
     } catch (error) {
       if (attempt !== loginAttempt.current || !dialog.current?.open) return
       clearPendingAction()
