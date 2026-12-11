@@ -108,13 +108,14 @@
   <div class="news-content" id="news-overview">
     <form class="keyword-tools overview-search" id="overview-search" role="search" aria-label="포털 검색"
       action="https://www.google.com/search" method="get" target="_blank" rel="noopener noreferrer">
-      <details class="keyword-portal-picker" id="keyword-portal-picker">
+      <div class="keyword-portal-picker" id="keyword-portal-picker">
         <!-- Icons use the favicons from www.naver.com, www.daum.net, and www.google.com. -->
-        <summary class="keyword-portal-trigger" aria-label="검색 포털 선택 · 구글">
+        <button class="keyword-portal-trigger" type="button" aria-label="검색 포털 선택 · 구글"
+          aria-expanded="false" aria-controls="keyword-portal-options">
           <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAE0klEQVR42r1XWWzUZRD/zfyXbrvb7aachYLiWijlsBxGDompNCiCGowPaDQRYx9QjDZBE9CQgAEUCQ+NxihKiAYPEmOMhoYjeJEiUAwUQiOBLiChdCmUlnaPdne+8YFt9yzdheo8fZnv+M3MNychQzLGFAB4UlUXACgH4AHgim7fBHAeQAMRHQCwm5lvYjDIGFMqIjtEJKgZkogERGS7MWbCHQOrqkNEtopIRO+QRCQsIluMMXnZaj1RRE7rIJGInDTGlKTDojTgM1V1LzMPT96TK5fR/es+hI8fQ+SiF6ajHVAFF7hh3etBTvlM2CsXwSoel06pVmZ+jIhO9CuAMWaiqtYlg0tLM/zbPkL3wV8A1dubjwj2hyvgXPEmrKIxKUIQ0TxmPpcigDHGqapHmXly/KXQ/lp01WyGhoJZfSPlOeBa9S7sFQuThThFRLOZOQgAHOd07yWDB777Ep2b12UNDgAaDKCn/s8UPjNPU9X1CRYwxpSq6mlmtuI179y8Lu3jNk8Jch6aB2t0MUAEab6MnvpDiDSd7TuTu+QZuKpXA0Tp/CFCRGXMfI4AQER2MPPyeGe7UfU8tDuUcNEaXYz86tXImTU7rWA9xw6jc+tG2OdXIH/lqoEibbtlWVWkqm5jTAsz5/Zu+mveQODnwwkXhpRNhXtTDcjlur3pA36Qw5lJqAeIqIhVdUk8uAa9sJdtg/3B1ti/DR2Ggg1bBwQHkBF41BccABZzNLfHNPDtAiwDx8LLcC69AMpROF9ZCXYXYrBJVRfYooUlxmz7rW+dU9YOW3E+cioX4T+iclu0qsUE8DcmOt6EOYDN1u8LlZv8GaOtXWpHxeSEtzwcV1JvUbg1KaGUDJq6ze0pWdTN+B+pJ5KaxjnaTMTF24iksDo7aAI47SlJqcMW7WSG9Zk8fwq0zdd3oqW9ESNNBEM4vR8ceCd92J1vNaj6PDGFj3KnCOBlAA0Jf174aN96T/dYPNfsQe2F37PW9miTpPAmjraSWQ0c7eFiAoxahjBs2NL1ANZ3zkQIFj459Q2uh9ozBu8KKb4/Ek7g3TOcUZRkASI6wAB2G2OCMa8fj8+ca/BDaHzfwbZQB6r/2ISOns4BwcMCbPixG23+RId7otyWLhXXcrR7/TZ+c9m0FXDYchMu/H3Dixf3vo2DzX/1C362/SJe3b0L9d6eBP5QJ+GpGSk+9DURdfWW4wmq2sgc87Q9Fw9i7eGatEDjC4oxt2gGxuUXgYhwNXgdx682ouHaGSgUVqgEDt/roMit9L3+2VzML7XitQ9Hy3FT36eIyBZmfiseaOeZn1Bz4qs7CjkSF/J8r+HlWeVY/khOsvk/sCxrTUJLpqoOY8wRZp4af3jfP3XYWP8pApHsuiKLLFSVvYCqaU8ngzcw8xwiCqVrSktU9RAzJ2SjlsA1fNywE/sv1cEM1JQCmDVyCqqnv4RJhZ5kcB8zzyMib79tuapON8bsSxYCAK74W7H/Uh3qfafQ1HEJN7o7oAq47S7c6xqD6SMmoXLsXJQW3peuAfER0ePM3JBJt1IiIicHcTA5oaqebKejPBH5UETCdwHcIyLvq2ru3QynJSLyhYj4swD2i8g2Y8z9A0ZLFoK4ACxOGs/dvVUNgLd3PCeiWiLqyuTdfwHdyH6Xk0c2BQAAAABJRU5ErkJggg==" alt="">
           <span class="keyword-portal-name">Google</span>
-        </summary>
-        <ul class="keyword-portal-options" aria-label="검색 포털">
+        </button>
+        <ul class="keyword-portal-options" id="keyword-portal-options" aria-label="검색 포털" hidden>
           <li>
             <button class="keyword-portal-option" type="button" value="naver"
               data-name="네이버" data-url="https://search.naver.com/search.naver" data-param="query">
@@ -137,7 +138,7 @@
             </button>
           </li>
         </ul>
-      </details>
+      </div>
       <div class="search-box">
         <span class="keyword-search-icon search-box-icon" aria-hidden="true"></span>
         <input type="search" name="q" aria-label="검색어" placeholder="검색어를 입력해 주세요." required>
