@@ -731,7 +731,10 @@ function HourlyForecast({ forecast, position, currentTime }: {
     const scroller = scrollRef.current
     if (!scroller) return
     const pinnedColumnWidth = scroller.querySelector('th')?.offsetWidth ?? 0
-    scroller.scrollBy({ left: direction * (scroller.clientWidth - pinnedColumnWidth) })
+    // 처음과 끝을 넘어서 움직이지 않게 한다(Safari에서 넘긴 채 멈추는 것을 막음).
+    const maxLeft = scroller.scrollWidth - scroller.clientWidth
+    const left = Math.min(maxLeft, Math.max(0, scroller.scrollLeft + direction * (scroller.clientWidth - pinnedColumnWidth)))
+    scroller.scrollTo({ left })
   }
 
   const today = isoDate.format(currentTime)

@@ -836,7 +836,8 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
   min-width: 0;
   container-type: inline-size;
   overflow-x: auto;
-  overscroll-behavior-inline: contain;
+  /* 끝에서 더 당길 때 아이폰의 고무줄처럼 늘어나는 동작(바운스)을 끈다. 바운스 동안 고정된 이름 칸까지 밀려나기 때문이다. */
+  overscroll-behavior-inline: none;
   scrollbar-width: none;
   isolation: isolate;
 }
@@ -921,7 +922,9 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
   background-size: var(--forecast-hour-width) 100%;
 }
 
-.hourly-temperature-plot svg { display: block; width: 100%; height: 2.25rem; }
+/* 그래프는 칸 위에 겹쳐 그린다. SVG의 원래 크기(2400px)가 표 너비 계산에 끼어들면 Safari에서 스크롤 끝에 빈 공간이 생긴다. */
+.weather-hourly .hourly-temperature-plot { position: relative; height: 2.25rem; }
+.hourly-temperature-plot svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .hourly-temperature td { padding-block: 0 .15rem; font-size: 1.05rem; font-weight: 750; }
 .weather-hourly .hourly-rain-chance > * { padding-block: .25rem .55rem; }
 .weather-hourly .hourly-rainfall td { overflow-wrap: anywhere; }
@@ -1058,7 +1061,7 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
   .weather-hourly thead th { padding-block: .45rem .3rem; font-size: .82rem; }
   .weather-hourly .hourly-unit { display: block; margin-block-start: 1px; font-size: .62rem; }
   .hourly-sky-icon { width: 1.9rem; }
-  .hourly-temperature-plot svg { height: 1.75rem; }
+  .weather-hourly .hourly-temperature-plot { height: 1.75rem; }
   .hourly-temperature td { font-size: .95rem; }
   /* 강수확률은 기온 바로 아래에 작게 붙인다(이름은 화면에서만 숨기고 읽기 도구에는 남긴다). */
   .weather-hourly .hourly-rain-chance > * { padding-block: 0 .45rem; }
