@@ -30,7 +30,7 @@ async function serveApp(req, res) {
   const { pathname } = new URL(req.url, 'http://localhost')
   const file = pathname === '/' ? 'index.html' : pathname.slice(1)
   const contentType = contentTypes[extname(file)]
-  if (!contentType || (file !== 'index.html' && !/^assets\/[\w.-]+$/.test(file))) {
+  if (!contentType || (file !== 'index.html' && !/^(?:assets|fonts)\/[\w.-]+$/.test(file))) {
     res.writeHead(404).end()
     return
   }
