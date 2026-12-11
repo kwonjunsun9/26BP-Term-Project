@@ -66,7 +66,14 @@ export function useOutfitNotices() {
     visible.current = [notice, ...visible.current].sort((first, second) => second.id - first.id)
     setNotices(visible.current)
     timers.current.set(id, window.setTimeout(() => {
-      visible.current = visible.current.map((shown) => shown.id === id ? { ...shown, exiting: true } : shown)
+      visible.current = visible.current.map((shown) => {
+        if (shown.id !== id) return shown
+        // 사라지는 알림은 새 객체가 되므로, 이미 뜬 알림이라고 함께 기억해 둔다.
+        // (빠뜨리면 사라지는 순간 등장 효과가 다시 나와 알림이 두 번 뜬 것처럼 보인다.)
+        const leaving = { ...shown, exiting: true }
+        if (appeared.has(shown)) appeared.add(leaving)
+        return leaving
+      })
       setNotices(visible.current)
       timers.current.set(id, window.setTimeout(() => dismiss(id), 450))
     }, undo ? 3000 : 2000))

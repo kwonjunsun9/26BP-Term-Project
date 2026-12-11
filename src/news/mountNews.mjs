@@ -76,6 +76,16 @@ export function mountNews(root) {
   const keywordValue = root.querySelector('#keyword-value');
   const chart = root.querySelector('#interest-chart');
   const chartSeries = root.querySelector('#chart-series');
+  // 그래프가 화면에 들어올 때 data-visible을 붙여, 맨 오른쪽 막대가 그때 자라나게 한다.
+  const chartObserver = 'IntersectionObserver' in window
+    ? new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.dataset.visible = '';
+        chartObserver.unobserve(entry.target);
+      }
+    }, { threshold: .4 })
+    : null;
 
   function addElement(parent, tag, className, value) {
     const element = document.createElement(tag);
@@ -149,16 +159,23 @@ export function mountNews(root) {
     chartSkeleton.remove();
     status.classList.remove('visually-hidden');
     status.dataset.state = result?.state ?? 'unavailable';
+    // 안내 문구는 정해 둔 자리에서 줄을 나눈다(한 줄씩 span으로).
+    const showLines = (...lines) => status.replaceChildren(...lines.map(line => {
+      const span = document.createElement('span');
+      span.className = 'status-line';
+      span.textContent = line;
+      return span;
+    }));
     if (result?.state === 'unconfigured') {
-      status.textContent = '네이버 데이터랩 인증 정보가 설정되면 관심도를 표시합니다.';
+      showLines('네이버 데이터랩 인증 정보가 설정되면', '관심도를 표시합니다.');
       return;
     }
     if (result?.state === 'empty') {
-      status.textContent = '최근 1주일간 이 검색어에 대한 관심도 데이터가 없습니다.';
+      showLines('최근 1주일간 이 검색어에 대한', '관심도 데이터가 없습니다.');
       return;
     }
     if (result?.state !== 'ok' || !Array.isArray(result.points) || !result.points.length) {
-      status.textContent = limited ? '요청이 많습니다. 잠시 후 다시 확인해 주세요.' : '최근 검색 관심도를 불러오지 못했습니다.';
+      showLines(limited ? '요청이 많습니다. 잠시 후 다시 확인해 주세요.' : '최근 검색 관심도를 불러오지 못했습니다.');
       status.classList.add('error-state');
       addRetryButton(status, '관심도 다시 시도', () => renderInterest(query));
       return;
@@ -184,8 +201,10 @@ export function mountNews(root) {
       line.append(polyline);
     }
     chart.append(line);
-    for (const { date, ratio } of result.points) {
-      const point = addElement(chartSeries, 'li', 'chart-point');
+    // 값이 있는 가장 최근 날짜의 막대만 강조한다(오늘 값이 아직 없으면 그 전날).
+    const latestIndex = result.points.findLastIndex(({ ratio }) => ratio !== null);
+    for (const [index, { date, ratio }] of result.points.entries()) {
+      const point = addElement(chartSeries, 'li', index === latestIndex ? 'chart-point is-latest' : 'chart-point');
       const track = addElement(point, 'span', 'chart-track');
       track.style.setProperty('--value', ratio ?? 0);
       if (ratio !== null) {
@@ -197,6 +216,13 @@ export function mountNews(root) {
     }
     status.hidden = true;
     chart.hidden = false;
+    if (chartObserver) {
+      delete chart.dataset.visible;
+      chartObserver.unobserve(chart);
+      chartObserver.observe(chart);
+    } else {
+      chart.dataset.visible = '';
+    }
   }
 
   function publisherDisplayName(source) {
@@ -374,7 +400,17 @@ export function mountNews(root) {
   function showSnapshotTime(element, value) {
     if (!value) { element.parentElement.hidden = true; return; }
     element.dateTime = value;
-    element.textContent = fetchedTime.format(new Date(value));
+    // 날짜와 시각을 나눠 담는다. 좁은 화면의 인기 검색어 제목 옆에서는 날짜를 숨기고 시각만 보인다.
+    const text = fetchedTime.format(new Date(value));
+    const split = text.match(/^(.*일)\s(.+)$/);
+    if (split) {
+      const date = document.createElement('span');
+      date.className = 'timestamp-date';
+      date.textContent = split[1] + ' ';
+      element.replaceChildren(date, split[2]);
+    } else {
+      element.textContent = text;
+    }
     element.parentElement.hidden = false;
   }
 
@@ -467,9 +503,13 @@ export function mountNews(root) {
     const searchBox = picker.parentElement.querySelector('.search-box');
     const searchText = searchBox.querySelector('input, .keyword-selection');
     const trendTicker = root.querySelector('#trend-ticker');
+    // 휴대폰 너비에서는 캡슐을 아이콘 크기(CSS)로 두고, 제목 너비·순위 글자에 맞추지 않는다.
+    // (인기 검색어를 펼치면 제목에 '실시간'이 붙어 넓어지면서 캡슐이 길어지고 검색창이 좁아졌다.)
+    const narrowScreen = window.matchMedia('(max-width: 620px)');
     const alignSearchText = () => {
       const term = trendTicker.querySelector('.trend-option:not(.leaving) .term');
       searchBox.style.paddingInlineStart = '';
+      if (narrowScreen.matches) return;
       if (!term || !term.getBoundingClientRect().width) return;
       const boxPadding = parseFloat(getComputedStyle(searchBox).paddingInlineStart) || 0;
       const textStart = searchText.getBoundingClientRect().left + (parseFloat(getComputedStyle(searchText).paddingInlineStart) || 0);
@@ -478,7 +518,8 @@ export function mountNews(root) {
     };
     const syncPickerWidth = () => {
       const width = trendTitle.getBoundingClientRect().width;
-      if (width) picker.style.width = width + 'px';
+      if (narrowScreen.matches) picker.style.width = '';
+      else if (width) picker.style.width = width + 'px';
       alignSearchText();
     };
     const pickerWidthObserver = new ResizeObserver(syncPickerWidth);
@@ -1089,7 +1130,8 @@ export function mountNews(root) {
       const coverage = addElement(meta, 'span', 'press-coverage', '+' + publishers.length);
       coverage.setAttribute('aria-label', publishers.length + '개 언론사 보도');
       const icons = addElement(meta, 'span', 'press-issue-icons');
-      for (const publisher of publishers.slice(0, 6)) {
+      // 보도한 언론사 아이콘을 모두 보여 준다('+숫자'와 개수가 같게). 최대 13개라 한 줄에 들어간다.
+      for (const publisher of publishers) {
         addPublisherIcon(addElement(icons, 'span'), publisher, true);
       }
       addElement(button, 'span', 'press-issue-title', issue.title);

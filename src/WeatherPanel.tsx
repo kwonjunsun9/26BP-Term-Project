@@ -731,10 +731,26 @@ function HourlyForecast({ forecast, position, currentTime }: {
     const scroller = scrollRef.current
     if (!scroller) return
     const pinnedColumnWidth = scroller.querySelector('th')?.offsetWidth ?? 0
-    // 처음과 끝을 넘어서 움직이지 않게 한다(Safari에서 넘긴 채 멈추는 것을 막음).
+    const hourWidth = scroller.querySelector<HTMLElement>('thead th:nth-child(2)')?.offsetWidth ?? 0
+    const pageWidth = scroller.clientWidth - pinnedColumnWidth
     const maxLeft = scroller.scrollWidth - scroller.clientWidth
-    const left = Math.min(maxLeft, Math.max(0, scroller.scrollLeft + direction * (scroller.clientWidth - pinnedColumnWidth)))
-    scroller.scrollTo({ left })
+    if (!hourWidth || pageWidth <= 0) return
+    // 남은 거리를 '한 화면을 넘지 않는 같은 간격'으로 나눠 넘긴다. 건너뛰는 시간 없이,
+    // 가장 적은 횟수로 끝(또는 처음)에 닿고, 마지막에 반쯤 걸린 칸이 남지 않는다.
+    const start = scroller.scrollLeft
+    const remaining = direction > 0 ? maxLeft - start : start
+    if (remaining <= 1) return
+    const moves = Math.ceil((remaining - 1) / pageWidth)
+    let left = direction > 0 ? maxLeft : 0
+    if (moves > 1) {
+      const target = start + direction * (remaining / moves)
+      // 칸 경계에 맞추되, 한 화면보다 많이 넘어가지 않게 한다.
+      let snapped = Math.round(target / hourWidth) * hourWidth
+      if (Math.abs(snapped - start) > pageWidth) snapped -= direction * hourWidth
+      left = snapped
+    }
+    // 처음과 끝을 넘어서 움직이지 않게 한다(Safari에서 넘긴 채 멈추는 것을 막음).
+    scroller.scrollTo({ left: Math.min(maxLeft, Math.max(0, left)) })
   }
 
   const today = isoDate.format(currentTime)

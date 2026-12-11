@@ -55,10 +55,35 @@ export default function App() {
   const regionSelect = useRef<HTMLSelectElement>(null)
   const main = useRef<HTMLElement>(null)
   const previousPage = useRef(page)
+  // 모바일 상단 ☰ 메뉴(시안 18차 A). PC에서는 버튼이 숨겨지고 메뉴가 늘 보인다.
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuButton = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (auth) return onAuthStateChanged(auth, setUser)
   }, [])
+
+  useEffect(() => {
+    setMenuOpen(false)
+  }, [page])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      setMenuOpen(false)
+      menuButton.current?.focus()
+    }
+    // 화면이 PC 너비로 넓어지면 열린 상태를 정리한다.
+    const desktop = window.matchMedia('(min-width: 46.0625rem)')
+    function closeOnDesktop() { if (desktop.matches) setMenuOpen(false) }
+    window.addEventListener('keydown', closeOnEscape)
+    desktop.addEventListener('change', closeOnDesktop)
+    return () => {
+      window.removeEventListener('keydown', closeOnEscape)
+      desktop.removeEventListener('change', closeOnDesktop)
+    }
+  }, [menuOpen])
 
   useEffect(() => {
     function handleHashChange() {
@@ -168,16 +193,24 @@ export default function App() {
 
   return (
     <>
-      <header className="app-header">
+      <header className="app-header" data-menu-open={menuOpen || undefined}>
         <div className="header-inner container">
-          <a className="brand" href="#weather" aria-label="WOW" lang="en" translate="no">
+          {/* 로고는 사이트 첫 주소로 간다(검색어·#화면 표시를 모두 지운 메인 화면). */}
+          <a className="brand" href="/" aria-label="WOW" lang="en" translate="no">
             <img className="brand-character" src={character} width={120} height={120} alt="" />
             <img className="brand-wordmark" src={wordmark} width={793} height={258} alt="" />
           </a>
           <div className="header-actions">
-            <nav className="navigation" aria-label="주 메뉴">
+            <button ref={menuButton} className="menu-toggle" type="button" aria-label="주 메뉴"
+              aria-expanded={menuOpen} aria-controls="main-navigation" onClick={() => setMenuOpen((open) => !open)}>
+              <svg className="menu-toggle-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <line x1="4" y1="7" x2="20" y2="7" /><line x1="4" y1="12" x2="20" y2="12" /><line x1="4" y1="17" x2="20" y2="17" />
+              </svg>
+            </button>
+            <nav className="navigation" id="main-navigation" aria-label="주 메뉴">
               {pages.map(({ id, label, Icon }) => (
-                <a key={id} href={id === 'news' ? newsHome : `#${id}`} lang="en" aria-current={page === id ? 'page' : undefined}>
+                <a key={id} href={id === 'news' ? newsHome : `#${id}`} lang="en" aria-current={page === id ? 'page' : undefined}
+                  onClick={() => setMenuOpen(false)}>
                   <span className="navigation-icon" aria-hidden="true"><Icon /></span>
                   {label}
                 </a>
@@ -186,6 +219,7 @@ export default function App() {
             <LoginMenu user={user} />
           </div>
         </div>
+        <div className="menu-scrim" aria-hidden="true" onClick={() => setMenuOpen(false)} />
       </header>
 
       <main

@@ -599,7 +599,8 @@
   cursor: pointer;
 }
 
-.outfit-icon-button:hover { color: var(--accent); background: var(--accent-soft); }
+/* 마우스를 올려도 회색 바탕은 깔지 않고 아이콘 색만 바꾼다. */
+.outfit-icon-button:hover { color: var(--accent); background: transparent; }
 .outfit-remove:hover { color: #a02840; background: transparent; }
 /* 내 코디 카드의 × 아이콘과 제목 글자가 AI 추천 코디 카드의 아이콘·글자와 같은 자리에서 시작하도록 버튼을 당깁니다(누르는 칸 크기는 그대로). */
 .outfit-card-heading .outfit-remove { margin-inline: -.58rem -.36rem; }
@@ -1233,8 +1234,13 @@
 /* 넓은 모바일(큰 폰 가로·작은 태블릿): 날씨 원 4개를 말풍선·날짜 오른쪽 빈자리에 2×2로 둡니다. 일반 휴대폰은 한 줄 그대로입니다.
    우산·바람·마스크 같은 팁은 그 아래 줄 전체 너비에 가로로 놓습니다. */
 @media (min-width: 35rem) and (max-width: 46rem) {
-  /* 왼쪽 말풍선·날짜 묶음은 원 2×2 높이의 가운데에 모여 붙고(위아래 빈 줄 1fr), 둘 사이 간격은 좁게 둡니다. */
-  .outfit-weather-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 1fr auto auto 1fr; align-items: center; gap: 0 1rem; }
+  /* 왼쪽 말풍선·날짜 묶음은 위쪽(해 캐릭터 바로 아래)에 붙이고, 둘 사이 간격은 좁게 둡니다.
+     (원 2×2 높이의 가운데에 맞추면 말풍선이 제목에서 너무 멀어졌다.) */
+  .outfit-weather-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 0 auto auto 1fr; align-items: center; gap: 0 1rem; }
+  /* 꼬리를 6px 늘리고 그만큼 말풍선을 내려, 캐릭터와 말풍선이 길게 이어지게 합니다. */
+  .outfit-weather-row > .outfit-speaker { margin-top: calc(-.25rem + 12px); }
+  .outfit-weather-row .outfit-comment::before { inset-block-start: -24px; height: 26px; }
+  .outfit-weather-row .outfit-comment::after { inset-block-start: calc(-24px + var(--outfit-bubble-border) * 1.6); height: calc(26px - var(--outfit-bubble-border) * 1.6 + 1px); }
   .outfit-weather-row > .outfit-speaker { grid-column: 1; grid-row: 2; }
   .outfit-weather-row > .outfit-meta-mobile { grid-column: 1; grid-row: 3; margin-top: .75rem; }
   .outfit-weather-row > .outfit-weather-side { display: contents; }

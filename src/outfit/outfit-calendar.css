@@ -43,7 +43,7 @@
 
 .outfit-calendar-nav { margin-inline-start: auto; }
 .outfit-calendar-nav button { display: grid; place-items: center; min-width: 2rem; height: 2.15rem; padding: 0 .16rem; }
-.outfit-calendar-nav button:hover { background: var(--accent-soft); color: var(--accent); }
+.outfit-calendar-nav button:hover { background: transparent; color: var(--accent); }
 .outfit-calendar-nav .outfit-calendar-today { min-width: 2.7rem; color: var(--ink); font-size: .9rem; font-weight: 750; white-space: nowrap; }
 .outfit-calendar-range { color: var(--muted); font-size: .87rem; font-weight: 650; white-space: nowrap; }
 
@@ -218,10 +218,9 @@
   color: var(--accent);
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .outfit-calendar-plus { opacity: 0; }
-  .outfit-calendar-add:is(:hover,:focus-visible) .outfit-calendar-plus { opacity: 1; }
-}
+/* + 표시는 누른(또는 마우스를 올린·키보드로 고른) 날짜에만 보인다. 휴대폰에서도 모든 칸에 보이지 않게 한다. */
+.outfit-calendar-plus { opacity: 0; transition: opacity .15s ease; }
+.outfit-calendar-add:is(:hover, :focus-visible, :active) .outfit-calendar-plus { opacity: 1; }
 
 .outfit-calendar-entry { position: relative; }
 .outfit-calendar-month .outfit-calendar-entry {

@@ -25,7 +25,7 @@ test('DataLab requests seven complete days in Korea and preserves gaps and zero 
       assert.equal(options.headers['X-NCP-APIGW-API-KEY-ID'], key.naverClientId)
       assert.equal(options.headers['X-NCP-APIGW-API-KEY'], key.naverClientSecret)
       assert.deepEqual(JSON.parse(options.body), {
-        startDate: '2026-12-02', endDate: '2026-12-08', timeUnit: 'date',
+        startDate: '2026-12-01', endDate: '2026-12-08', timeUnit: 'date',
         keywordGroups: [{ groupName: '김유정', keywords: ['김유정'] }],
       })
       return Response.json({ results: [{ data: [
@@ -46,6 +46,37 @@ test('DataLab requests seven complete days in Korea and preserves gaps and zero 
     { date: '2026-12-07', ratio: null },
     { date: '2026-12-08', ratio: 100 },
   ] })
+})
+
+test('DataLab shows the seven days ending on the latest day it has published', async () => {
+  const search = createSearchInterest({
+    ...key,
+    now: () => Date.parse('2026-12-08T15:10:00Z'),
+    fetchImpl: async () => Response.json({ results: [{ data: [
+      { period: '2026-12-01', ratio: 100 },
+      { period: '2026-12-02', ratio: 40 },
+      { period: '2026-12-07', ratio: 80 },
+    ] }] }),
+  })
+  assert.deepEqual(await search('김유정'), { state: 'ok', points: [
+    { date: '2026-12-01', ratio: 100 },
+    { date: '2026-12-02', ratio: 40 },
+    { date: '2026-12-03', ratio: null },
+    { date: '2026-12-04', ratio: null },
+    { date: '2026-12-05', ratio: null },
+    { date: '2026-12-06', ratio: null },
+    { date: '2026-12-07', ratio: 80 },
+  ] })
+  const rescaled = createSearchInterest({
+    ...key,
+    now: () => Date.parse('2026-12-08T15:10:00Z'),
+    fetchImpl: async () => Response.json({ results: [{ data: [
+      { period: '2026-12-01', ratio: 100 },
+      { period: '2026-12-02', ratio: 40 },
+      { period: '2026-12-08', ratio: 80 },
+    ] }] }),
+  })
+  assert.deepEqual((await rescaled('김유정')).points.map(({ ratio }) => ratio), [50, null, null, null, null, null, 100])
 })
 
 test('DataLab distinguishes empty data from an invalid upstream response', async () => {

@@ -9,8 +9,10 @@ export function createSearchInterest({ naverClientId, naverClientSecret, fetchIm
     if (!naverClientId || !naverClientSecret) return { state: 'unconfigured', points: [] }
 
     const koreaTime = now() + koreaOffsetMs
-    const dates = Array.from({ length: 7 }, (_, index) =>
-      new Date(koreaTime - (7 - index) * dayMs).toISOString().slice(0, 10))
+    // 어제까지 8일을 받아 둔다. 네이버가 어제 값을 아직 내놓지 않았으면 하루 앞당긴 7일을 보여 줘서
+    // 그래프 맨 오른쪽 칸이 비지 않게 한다.
+    const dates = Array.from({ length: 8 }, (_, index) =>
+      new Date(koreaTime - (8 - index) * dayMs).toISOString().slice(0, 10))
     try {
       const { results } = JSON.parse(await fetchText(fetchImpl, trendUrl, {
         method: 'POST',
@@ -23,7 +25,7 @@ export function createSearchInterest({ naverClientId, naverClientSecret, fetchIm
         },
         body: JSON.stringify({
           startDate: dates[0],
-          endDate: dates[6],
+          endDate: dates[7],
           timeUnit: 'date',
           keywordGroups: [{ groupName: query, keywords: [query] }],
         }),
@@ -38,8 +40,13 @@ export function createSearchInterest({ naverClientId, naverClientSecret, fetchIm
           ratios.set(period, ratio)
         }
       }
-      if (!ratios.size) return { state: 'empty', points: [] }
-      return { state: 'ok', points: dates.map(date => ({ date, ratio: ratios.get(date) ?? null })) }
+      const shown = ratios.has(dates[7]) ? dates.slice(1) : dates.slice(0, 7)
+      const values = shown.map(date => ratios.get(date)).filter(ratio => ratio !== undefined)
+      if (!values.length) return { state: 'empty', points: [] }
+      // 네이버 값은 받은 기간에서 가장 높은 날을 100으로 둔 비율이다. 보여 주는 7일 기준으로 다시 맞춘다.
+      const highest = Math.max(...values)
+      const scale = ratio => highest > 0 && highest !== 100 ? Number((ratio * 100 / highest).toFixed(3)) : ratio
+      return { state: 'ok', points: shown.map(date => ({ date, ratio: ratios.has(date) ? scale(ratios.get(date)) : null })) }
     } catch {
       return { state: 'unavailable', points: [] }
     }

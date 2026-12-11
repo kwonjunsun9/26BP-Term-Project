@@ -52,6 +52,11 @@ a, button, select {
   outline-offset: 3px;
 }
 
+/* 터치·마우스로 눌렀을 때는 초점 테두리를 그리지 않는다(main.tsx가 data-input을 정함). 뉴스 화면은 --focus-ring-style로 전달한다. */
+:root[data-input='pointer'] { --focus-ring-style: none; }
+:root[data-input='pointer'] :focus-visible,
+:root[data-input='pointer'] .outfit-piece-picker:has(.outfit-piece-custom:focus-visible) { outline: none !important; }
+
 .container {
   width: min(100%, 67rem);
   margin-inline: auto;
@@ -120,7 +125,7 @@ a, button, select {
   color: var(--muted);
   cursor: pointer;
 }
-.legal-dialog-close:hover { background: var(--accent-soft); color: var(--ink); }
+.legal-dialog-close:hover { background: transparent; color: var(--ink); }
 .legal-dialog p { margin: .9rem 0 0; color: #333; font-size: .92rem; line-height: 1.6; word-break: keep-all; }
 .legal-dialog .legal-effective { color: var(--muted); font-size: .82rem; }
 .legal-dialog h3 { margin: 1.4rem 0 .4rem; font-size: 1rem; }
@@ -877,6 +882,8 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
 .weather-hourly thead th:not(:first-child), .weather-hourly td { border-inline-start: 1px solid var(--border); }
 .weather-hourly thead th { padding-block: .5rem; font-weight: 700; vertical-align: bottom; }
 .weather-hourly thead th:not(:first-child) { padding-inline: .15rem; }
+/* '시각' 이름 칸은 아래 항목 이름(강수확률·습도 등)과 같은 굵기로 */
+.weather-hourly thead tr > th:first-child { font-weight: 550; }
 .hourly-next-day { color: var(--forecast-next-day); }
 .hourly-day-label, .hourly-sun-event {
   display: table;
@@ -1059,6 +1066,7 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
   .weather-hourly td { padding-inline: .1rem; }
   .weather-hourly tr > th:first-child { padding-inline: .3rem; font-size: .74rem; line-height: 1.15; }
   .weather-hourly thead th { padding-block: .45rem .3rem; font-size: .82rem; }
+  .weather-hourly thead tr > th:first-child { font-size: .74rem; }
   .weather-hourly .hourly-unit { display: block; margin-block-start: 1px; font-size: .62rem; }
   .hourly-sky-icon { width: 1.9rem; }
   .weather-hourly .hourly-temperature-plot { height: 1.75rem; }
@@ -1149,9 +1157,9 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
 
 @media (hover: hover) and (pointer: fine) {
   .navigation a:hover { background: var(--accent-soft); color: var(--accent); }
-  .locate-button:not(:disabled):hover { background: var(--accent-soft); }
+  .locate-button:not(:disabled):hover { background: transparent; color: var(--accent); }
   .region-select select:hover { border-color: #9aa7bb; }
-  .forecast-scroll-controls button:not(:disabled):hover { background: var(--accent-soft); }
+  .forecast-scroll-controls button:not(:disabled):hover { color: var(--accent); }
 }
 
 /* PC: 검은 상단바 안의 메뉴는 흰 글자이고, 선택된 메뉴는 상단바 아래 끝에 흰 밑줄을 긋습니다. */
@@ -1194,31 +1202,82 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
   .page { padding-bottom: 1.5rem; }
 }
 
-/* 모바일: Weather · Outfit · News 메뉴를 상단바의 계정 아이콘 옆에 알약 모양 전환 버튼으로 둡니다. */
+/* ☰ 버튼과 메뉴 뒤 어두운 막은 모바일에서만 쓴다. */
+.menu-toggle, .menu-scrim { display: none; }
+
+/* 모바일: ☰를 누르면 검은 상단바가 아래로 늘어나며 Weather · Outfit · News가 한 줄씩 나온다(시안 18차 A). */
 @media (max-width: 46rem) {
   body { overflow-x: clip; }
   .header-inner { flex-wrap: nowrap; }
-  .header-actions { gap: .375rem; }
+  .header-actions { gap: .125rem; }
 
-  .navigation {
-    flex-wrap: nowrap;
-    gap: .125rem;
-    padding: .1875rem;
-    border-radius: 999px;
-    background: #ffffff1f;
+  .menu-toggle {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--control-radius);
+    background: transparent;
+    color: #fff;
+    cursor: pointer;
   }
-  .navigation-icon { display: none; }
+  .menu-toggle:active { opacity: .7; }
+  .menu-toggle-icon { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .menu-toggle-icon line { transform-origin: 12px 12px; transition: transform .22s ease, opacity .18s ease; }
+  /* 먼저 가운데 줄로 옮긴 뒤 돌린다(순서가 반대면 X가 비뚤어진다). */
+  .menu-toggle[aria-expanded='true'] line:nth-child(1) { transform: rotate(45deg) translateY(5px); }
+  .menu-toggle[aria-expanded='true'] line:nth-child(2) { opacity: 0; }
+  .menu-toggle[aria-expanded='true'] line:nth-child(3) { transform: rotate(-45deg) translateY(-5px); }
+
+  /* 메뉴는 상단바 바로 아래에 붙어 있다가, 닫히면 상단바 뒤로 숨는다(z-index -1). */
+  .navigation {
+    position: absolute;
+    z-index: -1;
+    inset: 100% 0 auto;
+    display: grid;
+    gap: .25rem;
+    padding: .375rem max(.75rem, env(safe-area-inset-right)) .875rem max(.75rem, env(safe-area-inset-left));
+    border-radius: 0 0 1.25rem 1.25rem;
+    background: var(--header-bg);
+    box-shadow: 0 .75rem 1.5rem #00000026;
+    visibility: hidden;
+    transform: translateY(-100%);
+    transition: transform .26s cubic-bezier(.2, .8, .3, 1), visibility 0s linear .26s;
+  }
+  .app-header[data-menu-open] .navigation { visibility: visible; transform: none; transition-delay: 0s; }
+  .navigation-icon { display: grid; }
+  .header-actions { --nav-icon-size: 1.25rem; }
   .navigation a, .navigation a:active {
-    min-height: 2.25rem;
-    padding: 0 .6rem;
-    border-radius: 999px;
+    justify-content: flex-start;
+    gap: .75rem;
+    min-height: 3.25rem;
+    padding: 0 .75rem;
+    border-radius: .75rem;
     background: transparent;
     color: #ffffffb3;
-    font-size: .75rem;
+    font-size: 1rem;
     font-weight: 650;
   }
-  .navigation a:active { color: #fff; }
+  .navigation a:active { color: #fff; background: #ffffff1f; }
   .navigation a[aria-current='page'] { background: #fff; color: var(--header-bg); font-weight: 750; }
+
+  /* 메뉴가 열리면 아래 화면을 살짝 어둡게 하고, 누르면 닫힌다. */
+  .menu-scrim {
+    position: fixed;
+    z-index: -2;
+    inset: 0;
+    display: block;
+    background: #0000004d;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s ease;
+  }
+  .app-header[data-menu-open] .menu-scrim { opacity: 1; pointer-events: auto; }
+}
+@media (max-width: 46rem) and (prefers-reduced-motion: reduce) {
+  .navigation, .menu-scrim, .menu-toggle-icon line { transition: none; }
 }
 
 /* 좁은 휴대폰: 로고를 줄여 메뉴와 계정 아이콘이 한 줄에 들어가게 합니다. */
@@ -1227,7 +1286,6 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
   .brand { gap: .25rem; }
   .brand-character { width: 1.75rem; }
   .brand-wordmark { width: 4.25rem; }
-  .navigation a { padding: 0 .5rem; }
 }
 @media (max-width: 21.25rem) {
   .brand-character { display: none; }
