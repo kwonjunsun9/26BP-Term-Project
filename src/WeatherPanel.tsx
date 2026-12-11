@@ -692,12 +692,11 @@ function HourlyForecast({ forecast, position, currentTime }: {
     if (!scroller || scroller.scrollWidth <= scroller.clientWidth || !event.isPrimary || event.button !== 0) return
     if (!(event.target instanceof Element) || event.target.closest('button, a, .forecast-icon-guide')) return
 
-    if (event.pointerType === 'mouse') {
-      if (!scroller.contains(event.target)) return
-      event.preventDefault()
-      scroller.focus({ preventScroll: true })
-      scroller.dataset.dragging = ''
-    }
+    // 손가락은 브라우저가 직접 스크롤한다(관성 포함). 마우스로 끌 때만 여기서 움직인다.
+    if (event.pointerType !== 'mouse' || !scroller.contains(event.target)) return
+    event.preventDefault()
+    scroller.focus({ preventScroll: true })
+    scroller.dataset.dragging = ''
 
     const { pointerId, clientX, clientY } = event
     drag.current = { pointerId, startX: clientX, startY: clientY, startScroll: scroller.scrollLeft }
@@ -752,7 +751,6 @@ function HourlyForecast({ forecast, position, currentTime }: {
     <section
       className="weather-forecast"
       aria-labelledby="hourly-weather-title"
-      data-hourly-swipe=""
       onPointerDown={startDrag}
       onPointerMove={dragForecast}
       onPointerUp={finishDrag}
@@ -772,111 +770,114 @@ function HourlyForecast({ forecast, position, currentTime }: {
         aria-labelledby="hourly-weather-title"
         tabIndex={0}
       >
-        <table
-          className="weather-hourly"
-          aria-labelledby="hourly-weather-title"
-          style={{ width: `calc(var(--forecast-label-width) + ${hourly.length} * var(--forecast-hour-width))` }}
-        >
-          <colgroup>
-            <col className="forecast-label-column" />
-            <col className="forecast-hour-column" span={hourly.length} />
-          </colgroup>
-          <thead>
-            <tr>
-              <th scope="col">시각</th>
-              {hourly.map(({ time, hour, date }, index) => {
-                const sunEvent = sunEvents.get(date)?.find(({ time }) => koreanTime.format(time).startsWith(hour + ':'))
-                const dayLabel = date === today ? '오늘' : date === tomorrow ? '내일' : date.slice(5).replace('-', '.')
-                const timeLabel = `${hour}시`
-                const columnLabel = `${dayLabel} ${timeLabel}`
-                return (
-                  <th
-                    id={`forecast-hour-${index}`}
-                    scope="col"
-                    className={date !== today ? 'hourly-next-day' : undefined}
-                    aria-label={sunEvent ? `${columnLabel}, ${sunEvent.label} ${koreanTime.format(sunEvent.time)}` : columnLabel}
-                    key={time}
-                  >
-                    {date !== today && (index === 0 || index === dayBoundary) && <span className="hourly-day-label">{dayLabel}</span>}
-                    {sunEvent && (
-                      <span className="hourly-sun-event">
-                        {sunEvent.label}{' '}<time dateTime={sunEvent.time.toISOString()}>{koreanTime.format(sunEvent.time)}</time>
-                      </span>
-                    )}
-                    <time dateTime={time}>{timeLabel}</time>
-                  </th>
-                )
-              })}
-            </tr>
-          </thead>
-          <tbody>
-            <tr className="hourly-sky-row">
-              <th scope="row" aria-label="날씨" />
-              {hourly.map(({ time, sky }) => (
-                <td key={time}><WeatherIcon sky={sky} className="hourly-sky-icon" /></td>
-              ))}
-            </tr>
-            <tr>
-              <th id="hourly-temperature-label" scope="row" rowSpan={2} aria-label="기온" />
-              <td className="hourly-temperature-plot" colSpan={hourly.length}>
-                <svg viewBox={`0 0 ${hourly.length * graphColumnWidth} ${graphHeight}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                  <defs>
-                    <linearGradient id="hourly-temperature-fill" x2="0" y2={graphHeight} gradientUnits="userSpaceOnUse">
-                      {/* 시간별 기온 그래프 면: 포인트 색(Serenity) 계열 */}
-                      <stop offset="45%" stopColor="#cdd8ec" />
-                      <stop offset="100%" stopColor="#eef2f9" stopOpacity="0" />
-                    </linearGradient>
-                  </defs>
-                  {areas.map((area) => <path key={area} d={area} fill="url(#hourly-temperature-fill)" />)}
-                </svg>
-              </td>
-            </tr>
-            <tr className="hourly-temperature">
-              {hourly.map(({ time, temperature }, index) => (
-                <td key={time} headers={`hourly-temperature-label forecast-hour-${index}`}>{formatTemperature(temperature)}</td>
-              ))}
-            </tr>
-            <tr className="hourly-rain-chance">
-              <th scope="row">강수확률</th>
-              {hourly.map(({ time, rainChance }) => <td key={time}>{formatReading(rainChance, '%')}</td>)}
-            </tr>
-            <tr className="hourly-rainfall">
-              <th scope="row">강수량 <span className="hourly-unit">mm</span></th>
-              {hourly.map(({ time, rainfall }) => <td key={time}>{formatRainfall(rainfall)}</td>)}
-            </tr>
-            <tr className="hourly-humidity">
-              <th scope="row">습도 <span className="hourly-unit">%</span></th>
-              {hourly.map(({ time, humidity }) => <td key={time}>{formatReading(humidity, '')}</td>)}
-            </tr>
-            <tr className="hourly-wind">
-              <th scope="row">바람 <span className="hourly-unit">m/s</span></th>
-              {hourly.map(({ time, windSpeed, windDirection }) => (
-                <td key={time}>
-                  <span className="hourly-wind-reading">
-                    {windDirection !== null && windSpeed !== null && windSpeed > 0 && (
-                      <Navigation2
-                        size={15}
-                        fill="currentColor"
-                        strokeWidth={1.4}
-                        role="img"
-                        aria-label={`${formatWindDirection(windDirection)}풍`}
-                        style={{ transform: `rotate(${windDirection + 180}deg)` }}
-                      />
-                    )}
-                    <span>{formatReading(windSpeed, '')}</span>
-                  </span>
+        {/* 표와 날짜 구분선을 표 너비에 딱 맞춘 상자에 담는다. Safari에서 끝까지 넘겼을 때 오른쪽에 빈 공간이 생기지 않게 한다. */}
+        <div className="weather-hourly-track">
+          <table
+            className="weather-hourly"
+            aria-labelledby="hourly-weather-title"
+            style={{ width: `calc(var(--forecast-label-width) + ${hourly.length} * var(--forecast-hour-width))` }}
+          >
+            <colgroup>
+              <col className="forecast-label-column" />
+              <col className="forecast-hour-column" span={hourly.length} />
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">시각</th>
+                {hourly.map(({ time, hour, date }, index) => {
+                  const sunEvent = sunEvents.get(date)?.find(({ time }) => koreanTime.format(time).startsWith(hour + ':'))
+                  const dayLabel = date === today ? '오늘' : date === tomorrow ? '내일' : date.slice(5).replace('-', '.')
+                  const timeLabel = `${hour}시`
+                  const columnLabel = `${dayLabel} ${timeLabel}`
+                  return (
+                    <th
+                      id={`forecast-hour-${index}`}
+                      scope="col"
+                      className={date !== today ? 'hourly-next-day' : undefined}
+                      aria-label={sunEvent ? `${columnLabel}, ${sunEvent.label} ${koreanTime.format(sunEvent.time)}` : columnLabel}
+                      key={time}
+                    >
+                      {date !== today && (index === 0 || index === dayBoundary) && <span className="hourly-day-label">{dayLabel}</span>}
+                      {sunEvent && (
+                        <span className="hourly-sun-event">
+                          {sunEvent.label}{' '}<time dateTime={sunEvent.time.toISOString()}>{koreanTime.format(sunEvent.time)}</time>
+                        </span>
+                      )}
+                      <time dateTime={time}>{timeLabel}</time>
+                    </th>
+                  )
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="hourly-sky-row">
+                <th scope="row" aria-label="날씨" />
+                {hourly.map(({ time, sky }) => (
+                  <td key={time}><WeatherIcon sky={sky} className="hourly-sky-icon" /></td>
+                ))}
+              </tr>
+              <tr>
+                <th id="hourly-temperature-label" scope="row" rowSpan={2} aria-label="기온" />
+                <td className="hourly-temperature-plot" colSpan={hourly.length}>
+                  <svg viewBox={`0 0 ${hourly.length * graphColumnWidth} ${graphHeight}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                    <defs>
+                      <linearGradient id="hourly-temperature-fill" x2="0" y2={graphHeight} gradientUnits="userSpaceOnUse">
+                        {/* 시간별 기온 그래프 면: 포인트 색(Serenity) 계열 */}
+                        <stop offset="45%" stopColor="#cdd8ec" />
+                        <stop offset="100%" stopColor="#eef2f9" stopOpacity="0" />
+                      </linearGradient>
+                    </defs>
+                    {areas.map((area) => <path key={area} d={area} fill="url(#hourly-temperature-fill)" />)}
+                  </svg>
                 </td>
-              ))}
-            </tr>
-          </tbody>
-        </table>
-        {dayBoundary >= 0 && (
-          <span
-            className="hourly-day-divider"
-            style={{ insetInlineStart: `calc(var(--forecast-label-width) + ${dayBoundary} * var(--forecast-hour-width))` }}
-            aria-hidden="true"
-          />
-        )}
+              </tr>
+              <tr className="hourly-temperature">
+                {hourly.map(({ time, temperature }, index) => (
+                  <td key={time} headers={`hourly-temperature-label forecast-hour-${index}`}>{formatTemperature(temperature)}</td>
+                ))}
+              </tr>
+              <tr className="hourly-rain-chance">
+                <th scope="row">강수확률</th>
+                {hourly.map(({ time, rainChance }) => <td key={time}>{formatReading(rainChance, '%')}</td>)}
+              </tr>
+              <tr className="hourly-rainfall">
+                <th scope="row">강수량 <span className="hourly-unit">mm</span></th>
+                {hourly.map(({ time, rainfall }) => <td key={time}>{formatRainfall(rainfall)}</td>)}
+              </tr>
+              <tr className="hourly-humidity">
+                <th scope="row">습도 <span className="hourly-unit">%</span></th>
+                {hourly.map(({ time, humidity }) => <td key={time}>{formatReading(humidity, '')}</td>)}
+              </tr>
+              <tr className="hourly-wind">
+                <th scope="row">바람 <span className="hourly-unit">m/s</span></th>
+                {hourly.map(({ time, windSpeed, windDirection }) => (
+                  <td key={time}>
+                    <span className="hourly-wind-reading">
+                      {windDirection !== null && windSpeed !== null && windSpeed > 0 && (
+                        <Navigation2
+                          size={15}
+                          fill="currentColor"
+                          strokeWidth={1.4}
+                          role="img"
+                          aria-label={`${formatWindDirection(windDirection)}풍`}
+                          style={{ transform: `rotate(${windDirection + 180}deg)` }}
+                        />
+                      )}
+                      <span>{formatReading(windSpeed, '')}</span>
+                    </span>
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+          {dayBoundary >= 0 && (
+            <span
+              className="hourly-day-divider"
+              style={{ insetInlineStart: `calc(var(--forecast-label-width) + ${dayBoundary} * var(--forecast-hour-width))` }}
+              aria-hidden="true"
+            />
+          )}
+        </div>
       </div>
     </section>
   )

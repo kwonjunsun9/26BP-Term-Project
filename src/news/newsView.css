@@ -780,8 +780,18 @@
     font-weight: 710;
     white-space: nowrap;
   }
-  .press-scroll { grid-row: 1; width: 38px; color: var(--accent); font-weight: 750; }
-  @media (pointer: coarse) { .press-tab, .press-scroll { min-height: 44px; } }
+  /* 넘김 버튼: 날씨 '시간별 예보'의 넘김 버튼과 같은 동그란 모양·화살표 */
+  .press-scroll {
+    grid-row: 1;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-color: var(--border);
+    color: var(--accent);
+    box-shadow: 0 2.4px 7.2px #19223214;
+  }
+  .press-scroll svg { display: block; }
+  @media (pointer: coarse) { .press-tab { min-height: 44px; } }
   #press-scroll-prev, #category-scroll-prev { grid-column: 1; margin-inline-end: 6px; }
   #press-scroll-next, #category-scroll-next { grid-column: 3; margin-inline-start: 6px; }
   .press-scroll:disabled { display: none; }

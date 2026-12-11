@@ -323,7 +323,6 @@
   overflow-x: auto;
   scrollbar-width: none;
   overscroll-behavior-inline: contain;
-  touch-action: pan-y pinch-zoom;
 }
 
 .outfit-tabs::-webkit-scrollbar { display: none; }
@@ -537,10 +536,11 @@
   scroll-padding-inline: .25rem;
   overscroll-behavior-inline: contain;
   scrollbar-width: none;
-  touch-action: pan-y pinch-zoom;
 }
 
 .outfit-carousel::-webkit-scrollbar { display: none; }
+/* 터치 화면: 뉴스 카테고리처럼 한 장씩 멈추지 않고 손가락을 따라 자유롭게 넘어간다 */
+@media (pointer: coarse) { .outfit-carousel { scroll-snap-type: none; } }
 @media (any-pointer: fine) { .outfit-carousel { cursor: grab; } }
 .outfit-carousel[data-dragging] { cursor: grabbing; scroll-snap-type: none; user-select: none; }
 .outfit-carousel-shell > .outfit-carousel-controls { position: absolute; inset: 0; }
