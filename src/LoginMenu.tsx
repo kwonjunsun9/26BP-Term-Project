@@ -3,7 +3,7 @@ import { signOut } from 'firebase/auth'
 import { UserRound, X } from 'lucide-react'
 import googleMark from './assets/google-mark.webp'
 import { withdrawAccount } from './accountDeletion'
-import { loginDescription, loginErrorMessage, reauthenticateWithGoogle, signInWithGoogle } from './auth'
+import { expectAuthReload, loginDescription, loginErrorMessage, reauthenticateWithGoogle, signInWithGoogle } from './auth'
 import { auth, firestore } from './firebase'
 import { clearPendingAction } from './outfit/pendingOutfitAction'
 import { LoginConsent, openLegalDocument } from './SiteFooter'
@@ -62,6 +62,8 @@ export default function LoginMenu({ user }: { user: User | null | undefined }) {
     const attempt = ++loginAttempt.current
     setNotice('')
     try {
+      // 계정 상태가 바뀌는 즉시 App이 새로고침한다(auth.ts의 expectAuthReload). 아래 reload는 혹시 놓쳤을 때를 위한 것.
+      expectAuthReload(true)
       if (user && auth) {
         setSigningOut(true)
         await signOut(auth)
@@ -69,9 +71,9 @@ export default function LoginMenu({ user }: { user: User | null | undefined }) {
         setMode('click')
         await signInWithGoogle()
       }
-      // 로그인·로그아웃이 끝나면 화면을 한 번 새로고침해서, 모든 화면이 바뀐 계정 상태로 처음부터 그려지게 한다.
       window.location.reload()
     } catch (error) {
+      expectAuthReload(false)
       if (user) setNotice('로그아웃하지 못했습니다. 다시 시도해 주세요.')
       else if (attempt === loginAttempt.current) setNotice(loginErrorMessage(error))
     } finally {

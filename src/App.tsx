@@ -7,6 +7,7 @@ import character from './assets/wow-character.svg'
 import wordmark from './assets/wow-wordmark.webp'
 import LoginMenu from './LoginMenu'
 import { auth } from './firebase'
+import { shouldReloadOnAuthChange } from './auth'
 import OutfitDate from './outfit/OutfitDate'
 import OutfitPanel from './outfit/OutfitPanel'
 import OutfitNotices, { useOutfitNotices } from './outfit/OutfitNotices'
@@ -67,7 +68,14 @@ export default function App() {
   const menuButton = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    if (auth) return onAuthStateChanged(auth, setUser)
+    if (auth) return onAuthStateChanged(auth, (next) => {
+      // 로그인·로그아웃 직후에는 계정 정보를 그리지 않고 바로 새로고침한다.
+      if (shouldReloadOnAuthChange()) {
+        window.location.reload()
+        return
+      }
+      setUser(next)
+    })
   }, [])
 
   useEffect(() => {

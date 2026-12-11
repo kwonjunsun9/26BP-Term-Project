@@ -14,6 +14,14 @@ export const loginDescription = [
  * 그동안 다시 누른 클릭을 막지 않도록 일정 시간이 지나면 새 로그인 창을 엽니다(이전 요청은 Firebase가 취소).
  */
 let pendingGoogleLogin: { promise: Promise<User>; startedAt: number } | undefined
+
+/**
+ * 로그인·로그아웃 버튼을 누른 뒤면 true. 계정 상태가 바뀌는 즉시(계정 정보가 화면에 그려지기 전에)
+ * App이 페이지를 새로고침한다. 실패하거나 창을 닫으면 다시 false로 돌린다.
+ */
+let reloadOnAuthChange = false
+export function expectAuthReload(expected: boolean) { reloadOnAuthChange = expected }
+export function shouldReloadOnAuthChange() { return reloadOnAuthChange }
 const duplicateClickWindow = 1500
 
 function googleProvider() {
