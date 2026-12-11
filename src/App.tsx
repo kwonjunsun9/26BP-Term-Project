@@ -66,6 +66,7 @@ export default function App() {
   // 모바일 상단 ☰ 메뉴(시안 18차 A). PC에서는 버튼이 숨겨지고 메뉴가 늘 보인다.
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
+  const header = useRef<HTMLElement>(null)
 
   useEffect(() => {
     if (auth) return onAuthStateChanged(auth, (next) => {
@@ -92,10 +93,21 @@ export default function App() {
     // 화면이 PC 너비로 넓어지면 열린 상태를 정리한다.
     const desktop = window.matchMedia('(min-width: 46.0625rem)')
     function closeOnDesktop() { if (desktop.matches) setMenuOpen(false) }
+    // 메뉴 바깥을 누르면 닫고, 그 누름은 아래 화면에 전달하지 않는다.
+    // (예전에는 화면 전체를 덮는 고정 막을 썼는데, Safari(iOS 26)가 화면 아래 끝에 닿은 고정 요소를 보고
+    //  하단 주소창 둘레를 상단바와 같은 검은색으로 칠해서 막을 없앴다.)
+    function closeOnOutsideClick(event: MouseEvent) {
+      if (header.current?.contains(event.target as Node)) return
+      event.preventDefault()
+      event.stopPropagation()
+      setMenuOpen(false)
+    }
     window.addEventListener('keydown', closeOnEscape)
+    window.addEventListener('click', closeOnOutsideClick, true)
     desktop.addEventListener('change', closeOnDesktop)
     return () => {
       window.removeEventListener('keydown', closeOnEscape)
+      window.removeEventListener('click', closeOnOutsideClick, true)
       desktop.removeEventListener('change', closeOnDesktop)
     }
   }, [menuOpen])
@@ -208,7 +220,7 @@ export default function App() {
 
   return (
     <>
-      <header className="app-header" data-menu-open={menuOpen || undefined}>
+      <header ref={header} className="app-header" data-menu-open={menuOpen || undefined}>
         <div className="header-inner container">
           {/* 로고는 사이트 첫 주소로 간다(검색어·#화면 표시를 모두 지운 메인 화면). */}
           <a className="brand" href="/" aria-label="WOW" lang="en" translate="no">
@@ -234,7 +246,6 @@ export default function App() {
             <LoginMenu user={user} />
           </div>
         </div>
-        <div className="menu-scrim" aria-hidden="true" onClick={() => setMenuOpen(false)} />
       </header>
 
       <main

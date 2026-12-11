@@ -1206,7 +1206,7 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
 }
 
 /* ☰ 버튼과 메뉴 뒤 어두운 막은 모바일에서만 쓴다. */
-.menu-toggle, .menu-scrim { display: none; }
+.menu-toggle { display: none; }
 
 /* 모바일: ☰를 누르면 검은 상단바가 아래로 늘어나며 Weather · Outfit · News가 한 줄씩 나온다(시안 18차 A). */
 @media (max-width: 46rem) {
@@ -1267,21 +1267,9 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
   }
   .navigation a:active { color: #fff; background: #ffffff1f; }
   .navigation a[aria-current='page'] { background: #fff; color: var(--header-bg); font-weight: 750; }
-
-  /* 메뉴 바깥을 누르면 닫히게 하는 투명한 막. 바탕색은 두지 않는다(위 설명 참고). */
-  .menu-scrim {
-    position: fixed;
-    z-index: -2;
-    inset: 0;
-    display: block;
-    background-color: transparent;
-    pointer-events: none;
-    visibility: hidden;
-  }
-  .app-header[data-menu-open] .menu-scrim { pointer-events: auto; visibility: visible; }
 }
 @media (max-width: 46rem) and (prefers-reduced-motion: reduce) {
-  .navigation, .menu-scrim, .menu-toggle-icon line { transition: none; }
+  .navigation, .menu-toggle-icon line { transition: none; }
 }
 
 /* 좁은 휴대폰: 로고를 줄여 메뉴와 계정 아이콘이 한 줄에 들어가게 합니다. */
