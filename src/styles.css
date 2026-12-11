@@ -843,8 +843,6 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
 
 .weather-hourly-scroll::-webkit-scrollbar, .weekly-forecast-scroll::-webkit-scrollbar { display: none; }
 
-[data-hourly-swipe], .weather-hourly-scroll { touch-action: pan-y pinch-zoom; }
-
 @media (any-pointer: fine) {
   .weather-hourly-scroll { cursor: grab; }
 }
@@ -860,6 +858,8 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
 @media (prefers-reduced-motion: no-preference) {
   .weather-hourly-scroll, .weekly-forecast-scroll { scroll-behavior: smooth; }
 }
+
+.weather-hourly-track { position: relative; width: max-content; overflow: clip; }
 
 .weather-hourly {
   border-block: 1px solid var(--border);

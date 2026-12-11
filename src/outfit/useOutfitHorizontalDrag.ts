@@ -16,6 +16,8 @@ export default function useOutfitHorizontalDrag(onRelease?: (delta: number, star
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     if (!event.isPrimary || event.button !== 0) return
     suppressClick.current = false
+    // 손가락은 브라우저가 직접 스크롤한다(관성 포함). 마우스로 끌 때만 여기서 움직인다.
+    if (event.pointerType !== 'mouse') return
     const element = event.currentTarget
     if (element.scrollWidth - element.clientWidth <= 1) return
     drag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, start: element.scrollLeft, active: false }
