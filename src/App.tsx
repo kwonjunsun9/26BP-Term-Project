@@ -13,7 +13,6 @@ import NewsPage from './news/NewsPage'
 import SiteFooter from './SiteFooter'
 import WeatherPanel from './WeatherPanel'
 import { isWeatherRegion, toWeatherPosition, weatherRegions } from './weather'
-import type { TouchEvent } from 'react'
 import type { WeatherPosition, WeatherRegion } from './weather'
 
 const pages = [
@@ -23,7 +22,6 @@ const pages = [
 ] as const
 
 type Page = (typeof pages)[number]['id']
-type SwipeDirection = 'next' | 'previous'
 
 function readRoute() {
   const hash = window.location.hash
@@ -46,10 +44,7 @@ function readSelectedRegion(): WeatherRegion {
 export default function App() {
   const [user, setUser] = useState<User | null | undefined>(auth ? undefined : null)
   const [pendingOutfitUid, setPendingOutfitUid] = useState<string>()
-  const [{ page, swipeDirection }, setNavigation] = useState<{
-    page: Page
-    swipeDirection: SwipeDirection | null
-  }>(() => ({ page: readRoute(), swipeDirection: null }))
+  const [page, setPage] = useState<Page>(readRoute)
   const [selectedRegion, setSelectedRegion] = useState(readSelectedRegion)
   const [location, setLocation] = useState<(WeatherPosition & { district: string }) | null>(null)
   const [checkingPermission, setCheckingPermission] = useState(true)
@@ -60,8 +55,6 @@ export default function App() {
   const regionSelect = useRef<HTMLSelectElement>(null)
   const main = useRef<HTMLElement>(null)
   const previousPage = useRef(page)
-  const swipeStart = useRef<{ x: number; y: number; identifier: number } | null>(null)
-  const pendingSwipe = useRef<{ page: Page; direction: SwipeDirection } | null>(null)
 
   useEffect(() => {
     if (auth) return onAuthStateChanged(auth, setUser)
@@ -69,10 +62,7 @@ export default function App() {
 
   useEffect(() => {
     function handleHashChange() {
-      const nextPage = readRoute()
-      const swipe = pendingSwipe.current
-      pendingSwipe.current = null
-      setNavigation({ page: nextPage, swipeDirection: swipe?.page === nextPage ? swipe.direction : null })
+      setPage(readRoute())
     }
 
     window.addEventListener('hashchange', handleHashChange)
@@ -85,38 +75,6 @@ export default function App() {
     main.current?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
   }, [page])
-
-  function startSwipe(event: TouchEvent<HTMLElement>) {
-    swipeStart.current = null
-    if (!window.matchMedia('(max-width: 46rem)').matches || event.touches.length !== 1) return
-    const target = event.nativeEvent.composedPath().find(node => node instanceof Element)
-    if (!(target instanceof Element) || target.closest(
-      'a, button, input, select, textarea, [data-hourly-swipe], .forecast-icon-guide, .weather-source-popup, [data-outfit-scroll], dialog, .press-strip, .trend-list.swipeable',
-    )) return
-    const forecastScroller = target.closest('.weekly-forecast-scroll')
-    if (forecastScroller && forecastScroller.scrollWidth > forecastScroller.clientWidth) return
-
-    const { clientX, clientY, identifier } = event.touches[0]
-    swipeStart.current = { x: clientX, y: clientY, identifier }
-  }
-
-  function endSwipe(event: TouchEvent<HTMLElement>) {
-    const start = swipeStart.current
-    swipeStart.current = null
-    const touch = event.changedTouches[0]
-    if (!start || touch?.identifier !== start.identifier || event.touches.length) return
-
-    const dx = touch.clientX - start.x
-    const dy = touch.clientY - start.y
-    if (Math.abs(dx) < 48 || Math.abs(dx) < 1.4 * Math.abs(dy)) return
-
-    const offset = dx < 0 ? 1 : -1
-    const next = pages[pages.findIndex(({ id }) => id === page) + offset]
-    if (!next) return
-
-    pendingSwipe.current = { page: next.id, direction: offset > 0 ? 'next' : 'previous' }
-    window.location.hash = next.id
-  }
 
   const requestCurrentLocation = useCallback((focusRegionOnError = true) => {
     const request = ++locationRequest.current
@@ -237,10 +195,6 @@ export default function App() {
         tabIndex={-1}
         aria-label={page === 'news' ? '오늘의 뉴스' : undefined}
         aria-labelledby={page === 'news' ? undefined : 'page-title'}
-        data-swipe={swipeDirection ?? undefined}
-        onTouchStart={startSwipe}
-        onTouchEnd={endSwipe}
-        onTouchCancel={() => { swipeStart.current = null }}
       >
         {page === 'weather' && (
           <>
