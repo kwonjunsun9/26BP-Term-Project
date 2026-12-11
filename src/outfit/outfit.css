@@ -1026,7 +1026,7 @@
   to { opacity: 1; transform: none; }
 }
 
-.outfit-toast:is([data-icon='delete'], [data-icon='error'], [data-icon='duplicate']) {
+.outfit-toast:is([data-icon='delete'], [data-icon='error'], [data-icon='duplicate'], [data-icon='location']) {
   --toast-surface: #fff3f3;
   --toast-border: #edc8cf;
   --toast-ink: #772c3a;

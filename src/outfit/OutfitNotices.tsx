@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { AlertCircle, AlertTriangle, Check, Pencil, Star, Trash2 } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Check, MapPinOff, Pencil, Star, Trash2 } from 'lucide-react'
 import type { OutfitStore } from './outfitStore'
 
-const icons = { check: Check, duplicate: Check, pencil: Pencil, star: Star, delete: Trash2, error: AlertCircle, conflict: AlertTriangle }
+const icons = { check: Check, duplicate: Check, pencil: Pencil, star: Star, delete: Trash2, error: AlertCircle, conflict: AlertTriangle, location: MapPinOff }
 const maxVisibleNotices = 3
 /** 이미 한 번 튀어나온 알림입니다. 알림 묶음은 열린 창(편집·확인·달력 창) 안으로 옮겨 다니며 다시 그려지는데,
  *  그때마다 등장 효과가 또 나오면 같은 알림이 여러 번 뜬 것처럼 보여서, 두 번째부터는 효과 없이 그대로 보여 줍니다. */

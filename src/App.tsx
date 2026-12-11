@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { ChevronDown, CloudSun, MapPin, Newspaper, Shirt } from 'lucide-react'
 import { onAuthStateChanged } from 'firebase/auth'
 import type { User } from 'firebase/auth'
@@ -9,6 +9,7 @@ import LoginMenu from './LoginMenu'
 import { auth } from './firebase'
 import OutfitDate from './outfit/OutfitDate'
 import OutfitPanel from './outfit/OutfitPanel'
+import OutfitNotices, { useOutfitNotices } from './outfit/OutfitNotices'
 import NewsPage from './news/NewsPage'
 import SiteFooter from './SiteFooter'
 import WeatherPanel from './WeatherPanel'
@@ -51,6 +52,12 @@ export default function App() {
   const [locating, setLocating] = useState(false)
   const [locationError, setLocationError] = useState('')
   const [fallbackAttempt, setFallbackAttempt] = useState(0)
+  // 위치를 못 찾았다는 안내는 제목 아래 글 대신 옷차림 화면과 같은 상단 팝업으로 잠깐 보여 준다.
+  const { notices: locationNotices, addNotice: addLocationNotice } = useOutfitNotices()
+  const showLocationNotice = useEffectEvent(() => {
+    if (locationError) addLocationNotice({ text: locationError, detail: '선택한 지역의 날씨를 보여줍니다.', icon: 'location' })
+  })
+  useEffect(() => { if (fallbackAttempt) showLocationNotice() }, [fallbackAttempt])
   const locationRequest = useRef(0)
   const regionSelect = useRef<HTMLSelectElement>(null)
   const main = useRef<HTMLElement>(null)
@@ -107,7 +114,7 @@ export default function App() {
     setLocating(true)
     setLocationError('')
 
-    function showRegionFallback(message = '위치를 확인하지 못해 선택한 지역의 날씨를 보여드려요.') {
+    function showRegionFallback(message = '위치를 확인하지 못했습니다.') {
       if (request !== locationRequest.current) return
       setLocating(false)
       setLocationError(message)
@@ -127,7 +134,7 @@ export default function App() {
       const { latitude, longitude } = coords
       const position = toWeatherPosition(latitude, longitude)
       if (!position) {
-        showRegionFallback('현재 위치가 조회 범위를 벗어나 선택한 지역의 날씨를 보여드려요.')
+        showRegionFallback('현재 위치가 조회 범위를 벗어났습니다.')
         return
       }
 
@@ -136,7 +143,7 @@ export default function App() {
       }))
       if (request !== locationRequest.current) return
       if (!district) {
-        showRegionFallback('현재 위치의 행정구역을 찾지 못해 선택한 지역의 날씨를 보여드려요.')
+        showRegionFallback('현재 위치의 행정구역을 찾지 못했습니다.')
         return
       }
 
@@ -252,7 +259,6 @@ export default function App() {
                 <select
                   ref={regionSelect}
                   aria-label="지역 선택"
-                  aria-describedby={locationError ? 'location-status' : undefined}
                   value={locating || checkingPermission || location ? 'current' : selectedRegion}
                   onChange={(event) => {
                     if (event.target.value === 'current') requestCurrentLocation()
@@ -267,7 +273,9 @@ export default function App() {
             </div>
             <div id="location-status" className="location-status" role="status">
               {locating && '현재 위치를 확인하고 있어요.'}
-              {locationError}
+            </div>
+            <div className="location-toast">
+              <OutfitNotices notices={locationNotices} pending={false} onUndo={() => {}} />
             </div>
 
             <WeatherPanel position={weatherPosition} fallbackAttempt={fallbackAttempt} />
