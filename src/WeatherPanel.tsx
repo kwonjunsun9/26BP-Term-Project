@@ -770,7 +770,7 @@ function HourlyForecast({ forecast, position, currentTime }: {
         aria-labelledby="hourly-weather-title"
         tabIndex={0}
       >
-        {/* 표와 날짜 구분선을 표 너비에 딱 맞춘 상자에 담는다. Safari에서 끝까지 넘겼을 때 오른쪽에 빈 공간이 생기지 않게 한다. */}
+        {/* 표와 날짜 구분선을 표 너비에 맞춘 상자에 담는다. */}
         <div className="weather-hourly-track">
           <table
             className="weather-hourly"
