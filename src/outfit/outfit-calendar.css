@@ -124,7 +124,7 @@
 .outfit-calendar-day[data-outside]:not([data-holiday]) .outfit-calendar-date:not([aria-current]) { font-weight: 550; }
 .outfit-calendar-day[data-outside] .outfit-photo { filter: grayscale(.7); opacity: .76; }
 .outfit-calendar-month .outfit-calendar-day {
-  min-height: min(clamp(6.4rem, 9.25vw, 7.6rem), max(4.5rem, calc((100svh - var(--bottom-nav-space, 0px) - 7.5rem) / var(--outfit-calendar-rows))));
+  min-height: min(clamp(6.4rem, 9.25vw, 7.6rem), max(4.5rem, calc((100svh - var(--app-header-space, 0px) - 7.5rem) / var(--outfit-calendar-rows))));
   border-block-end: 1px solid var(--border);
 }
 .outfit-calendar-month .outfit-calendar-day:nth-child(7n) { border-inline-end: 0; }
