@@ -584,9 +584,42 @@ export function mountNews(root) {
     keywordRankNumber.textContent = rank ? String(rank) : '';
   }
 
+  // 검색어를 검색창에 한 글자씩 입력하듯 보여 준다. 화면 읽기 프로그램에는 전체 글자를 바로 알려 준다.
+  let keywordTyping = 0;
+  signal.addEventListener('abort', () => clearInterval(keywordTyping));
+  function typeKeyword(query) {
+    clearInterval(keywordTyping);
+    const full = document.createElement('span');
+    full.className = 'visually-hidden';
+    full.textContent = query;
+    const shown = document.createElement('span');
+    shown.setAttribute('aria-hidden', 'true');
+    keywordValue.replaceChildren(full, shown);
+    const characters = [...query];
+    if (reducedMotion.matches || characters.length < 2) {
+      shown.textContent = query;
+      delete keywordRank.dataset.typing;
+      return;
+    }
+    const caret = document.createElement('span');
+    caret.className = 'keyword-caret';
+    caret.setAttribute('aria-hidden', 'true');
+    keywordValue.append(caret);
+    keywordRank.dataset.typing = '';
+    let typed = 0;
+    keywordTyping = setInterval(() => {
+      typed += 1;
+      shown.textContent = characters.slice(0, typed).join('');
+      if (typed < characters.length) return;
+      clearInterval(keywordTyping);
+      delete keywordRank.dataset.typing;
+      keywordTyping = setTimeout(() => caret.remove(), 900);
+    }, 180);
+  }
+
   function renderQuery(query) {
     document.title = query + ' 관련 뉴스 · WOW';
-    keywordValue.textContent = query;
+    typeKeyword(query);
     renderKeywordRank();
     queueMicrotask(() => {
       if (!signal.aborted) void renderInterest(query);

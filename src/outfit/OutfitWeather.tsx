@@ -94,46 +94,56 @@ function splitTip(tip: string) {
   return end < 0 ? [tip, ''] : [tip.slice(0, end + 1), tip.slice(end + 2)]
 }
 
-const typingDelay = 45
+/** 첫째·둘째 말풍선에서 "입력 중" 점 세 개를 보여 주는 시간입니다. */
+const firstTypingTime = 700
+const secondTypingTime = 550
 
-/** 외출 팁을 말풍선 안에서 한 글자씩 타이핑하듯 보여 줍니다. 화면 읽기 프로그램에는 전체 문장을 바로 알려 줍니다. */
-function TypingTip({ lines }: { lines: string[] }) {
-  const [first, second] = lines
-  const total = first.length + second.length
-  const [typed, setTyped] = useState(0)
+function TypingDots() {
+  return <span className="outfit-bubble outfit-typing" aria-hidden="true"><i /><i /><i /></span>
+}
+
+/**
+ * 메시지 앱처럼 말풍선에 "입력 중" 점 세 개를 보여 준 뒤 문장을 띄웁니다(첫째 줄 → 둘째 줄).
+ * 날씨를 불러오는 동안(lines 없음)에도 같은 점 말풍선을 보여 주고, 화면 읽기 프로그램에는 전체 문장을 바로 알려 줍니다.
+ */
+function TypingTip({ lines }: { lines: string[] | null }) {
+  const [first = '', second = ''] = lines ?? []
+  // 0: 첫째 줄 입력 중, 1: 첫째 줄 표시·둘째 줄 입력 중, 2: 모두 표시
+  const [phase, setPhase] = useState(0)
 
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setTyped(total)
+    if (!first) {
+      setPhase(0)
       return
     }
-    setTyped(0)
-    const timer = window.setInterval(() => {
-      setTyped((count) => {
-        if (count + 1 >= total) window.clearInterval(timer)
-        return Math.min(count + 1, total)
-      })
-    }, typingDelay)
-    return () => window.clearInterval(timer)
-  }, [first, second, total])
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setPhase(2)
+      return
+    }
+    setPhase(0)
+    const timers = [
+      window.setTimeout(() => setPhase(second ? 1 : 2), firstTypingTime),
+      ...(second ? [window.setTimeout(() => setPhase(2), firstTypingTime + secondTypingTime)] : []),
+    ]
+    return () => timers.forEach((timer) => window.clearTimeout(timer))
+  }, [first, second])
 
-  const firstShown = Math.min(typed, first.length)
-  const secondShown = Math.max(0, typed - first.length)
+  if (!first) {
+    return (
+      <>
+        <span className="outfit-sr-only" role="status">날씨를 불러오는 중입니다.</span>
+        <TypingDots />
+      </>
+    )
+  }
   return (
     <>
       <span className="outfit-comment-full">{first} {second}</span>
-      <strong className="outfit-bubble" aria-hidden="true">
-        {first.slice(0, firstShown)}
-        {typed < first.length && <span className="typing-caret" />}
-        <span className="typing-rest">{first.slice(firstShown)}</span>
-      </strong>
-      {second && (
-        <span className="outfit-bubble" aria-hidden="true" data-pending={typed < first.length || undefined}>
-          {second.slice(0, secondShown)}
-          {typed >= first.length && typed < total && <span className="typing-caret" />}
-          <span className="typing-rest">{second.slice(secondShown)}</span>
-        </span>
-      )}
+      {phase === 0 ? <TypingDots /> : <strong className="outfit-bubble" aria-hidden="true">{first}</strong>}
+      {second && (phase === 0
+        // 첫째 줄을 입력하는 동안 둘째 말풍선 자리만 잡아 두어 아래 내용이 밀리지 않게 합니다.
+        ? <span className="outfit-bubble" aria-hidden="true" data-pending>{second}</span>
+        : phase === 1 ? <TypingDots /> : <span className="outfit-bubble" aria-hidden="true">{second}</span>)}
     </>
   )
 }
@@ -153,22 +163,15 @@ export default function OutfitWeather({ current, status, tips, retry, headingMet
     <div className="outfit-weather-row">
       <div className="outfit-speaker">
         <div className="weather-comment outfit-comment" aria-busy={status === 'loading' && !outingTip}>
-          {outingTip
-            ? <TypingTip lines={outingTip} />
-            : status === 'error'
-              ? (
-                <span className="outfit-comment-error outfit-bubble">
-                  <span role="status">현재 날씨를 불러오지 못했습니다.</span>
-                  <RetryButton label="현재 날씨 다시 시도" onRetry={retry} />
-                </span>
-              )
-              : (
-                // 날씨를 불러오는 동안 문장 자리에 회색 막대(스켈레톤)를 보여 줍니다.
-                <>
-                  <span className="outfit-sr-only" role="status">날씨를 불러오는 중입니다.</span>
-                  <span className="outfit-comment-skeleton outfit-bubble" aria-hidden="true"><i /><i /></span>
-                </>
-              )}
+          {!outingTip && status === 'error'
+            ? (
+              <span className="outfit-comment-error outfit-bubble">
+                <span role="status">현재 날씨를 불러오지 못했습니다.</span>
+                <RetryButton label="현재 날씨 다시 시도" onRetry={retry} />
+              </span>
+            )
+            // 불러오는 동안에도 같은 말풍선이 "입력 중"을 보여 주다가, 날씨가 오면 그대로 문장을 띄웁니다.
+            : <TypingTip lines={outingTip || null} />}
         </div>
       </div>
       {headingMeta && <div className="outfit-meta-mobile">{headingMeta}</div>}

@@ -52,7 +52,80 @@ a, button, select {
                   max(clamp(1rem, 3.5vw, 2rem), env(safe-area-inset-right));
 }
 
-.container.weather-page, .container.outfit-page, .container.news-page, .header-inner.container { width: min(100%, 84rem); }
+.container.weather-page, .container.outfit-page, .container.news-page, .header-inner.container, .site-footer-inner.container { width: min(100%, 84rem); }
+
+/* 맨 아래: 이용약관 · 개인정보 처리방침 · 만든 사람(오른쪽 정렬, 위에 가는 선) */
+/* 바탕은 비워 두어 각 화면의 바탕색(날씨·뉴스 회색, 옷차림 흰색)이 그대로 이어지게 합니다. */
+.site-footer { border-top: 1px solid var(--border); background: transparent; }
+.site-footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .5rem 2.25rem;
+  padding-block: 1.1rem;
+}
+.site-footer button {
+  padding: .25rem 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: .9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.site-footer button:hover { text-decoration: underline; text-underline-offset: .2em; }
+.site-footer-copy { margin: 0; color: var(--ink); font-size: .95rem; }
+
+/* 약관 창 */
+.legal-dialog {
+  width: min(40rem, calc(100vw - 2rem));
+  max-height: min(42rem, calc(100dvh - 3rem));
+  padding: 0;
+  border: 0;
+  border-radius: var(--panel-radius);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1.25rem 3rem #00000033;
+}
+.legal-dialog::backdrop { background: #0006; }
+.legal-dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
+.legal-dialog-body { flex: 1 1 auto; min-height: 0; padding: 0 1.5rem 1.5rem; overflow-y: auto; overscroll-behavior: contain; }
+.legal-dialog-body:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.legal-dialog-heading {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.1rem 1rem 1rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.legal-dialog h2 { margin: 0; font-size: 1.25rem; }
+.legal-dialog-close {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.legal-dialog-close:hover { background: var(--accent-soft); color: var(--ink); }
+.legal-dialog p { margin: .9rem 0 0; color: #333; font-size: .92rem; line-height: 1.6; word-break: keep-all; }
+.legal-dialog .legal-effective { color: var(--muted); font-size: .82rem; }
+.legal-dialog h3 { margin: 1.4rem 0 .4rem; font-size: 1rem; }
+.legal-dialog ul { margin: 0; padding-inline-start: 1.15rem; color: #333; font-size: .9rem; line-height: 1.65; word-break: keep-all; }
+/* 모바일: 가운데 정렬하고, 떠 있는 아래 메뉴에 가리지 않게 그 높이만큼 아래 여백을 둡니다. */
+@media (max-width: 46rem) {
+  /* 모바일: 하단 줄은 숨기고(계정 창 .login-legal 로 옮김), 떠 있는 아래 메뉴 높이만큼만 빈칸을 둡니다. */
+  .site-footer { border-top: 0; padding-bottom: var(--bottom-nav-space); }
+  .site-footer-inner { display: none; }
+  .legal-dialog-body { padding: 0 1.1rem 1.25rem; }
+  .legal-dialog-heading { padding-inline-start: 1.1rem; }
+}
 
 .app-header {
   background: var(--header-bg);
@@ -221,17 +294,71 @@ a, button, select {
 .login-panel-content {
   display: grid;
   align-content: safe center;
-  /* 로그인 전 창과 로그인 후 계정 창의 전체 높이를 같게 맞춘 값입니다. */
-  height: 6.75rem;
-  padding-block: .375rem;
+  /* 로그인 전 안내 문구 칸과 로그인 후 이름·이메일 칸을 같은 높이로 맞춰, 두 창 크기가 같습니다. */
+  height: 4.75rem;
   overflow: auto;
 }
-.login-panel-content[data-signed-in] { align-content: start; height: 4.75rem; padding-block: .25rem 0; }
+.login-panel-content[data-signed-in] { align-content: start; padding-block: .25rem 0; }
+/* PC: 로그인 전 창에는 회원탈퇴 줄(2rem)이 없으므로 그만큼 안내 문구 칸을 늘려 계정 창과 크기를 맞춥니다.
+   늘린 칸 안에서 문구는 위아래 가운데에 오고, Google 로그인 버튼은 그만큼 아래로 내려갑니다. */
+@media (min-width: 46.0625rem) {
+  /* 문구 칸 6.25rem + 버튼 아래 여백 .5rem = 회원탈퇴 줄 2rem만큼 */
+  .login-panel-content:not([data-signed-in]) { height: 6.25rem; }
+  .login-panel:has(> .login-panel-content:not([data-signed-in])) { padding-bottom: 1.5rem; }
+  /* 동의 안내 한 줄은 모바일에서만 보여 줍니다(PC는 화면 맨 아래 하단 줄에 약관이 있음). */
+  .login-consent { display: none; }
+}
 .login-description { text-align: start; text-wrap: balance; }
+.login-panel .login-description { font-size: .92rem; line-height: 1.55; }
 .login-description span { display: block; word-break: keep-all; }
 /* "Google 계정으로 간편하게 로그인할 수 있어요."는 한 줄로 보여 줍니다(아주 좁은 화면만 줄바꿈). */
 @media (min-width: 22.5rem) { .login-description span:last-child { white-space: nowrap; } }
 .login-notice { text-align: center; }
+/* 로그인 버튼 아래 동의 안내 한 줄: 작은 회색 글씨, 문서 이름만 밑줄로 눌러 열 수 있습니다. */
+.login-consent, .login-panel .login-consent {
+  margin: .55rem 0 0;
+  color: var(--muted);
+  font-size: .7rem;
+  letter-spacing: -.01em;
+  line-height: 1.5;
+  text-align: center;
+  white-space: nowrap;
+}
+.login-consent button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: .18em;
+  cursor: pointer;
+}
+.login-consent button:hover { color: var(--ink); }
+/* 로그인한 뒤 계정 창 맨 아래 줄: PC는 회원탈퇴만, 모바일은 약관 두 문서와 회원탈퇴를 한 줄에 둡니다. */
+.login-panel .login-legal { display: flex; justify-content: center; margin: 0; }
+.login-legal .login-legal-document { display: none; }
+@media (max-width: 46rem) {
+  .login-panel .login-legal {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: .1rem .9rem;
+    margin: .5rem -.25rem -.2rem;
+    color: var(--muted);
+    font-size: .72rem;
+  }
+  /* 모바일: 로그인 전 동의 안내 줄과 로그인 후 약관·회원탈퇴 줄을 같은 높이로 맞춰 두 창 크기를 같게 합니다. */
+  .login-panel .login-legal, .login-panel .login-consent { box-sizing: border-box; height: 1.75rem; }
+  .login-panel .login-consent { margin: .5rem 0 -.2rem; line-height: 1.75rem; }
+  .login-legal .login-legal-document { display: block; }
+  .login-legal button { min-height: 0; margin: 0; padding: .2rem 0; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 650; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+  .login-legal button:hover { color: var(--ink); }
+  .login-legal .account-withdraw { color: #b0140d; }
+  .login-legal .account-withdraw:hover { color: #860e08; }
+}
 .account-identity { display: flex; align-items: center; gap: .5rem; }
 .account-avatar {
   display: grid;
@@ -307,10 +434,9 @@ a, button, select {
   .navigation a { min-height: 2.75rem; }
 }
 
-.page { padding-top: clamp(1.5rem, 3.5vw, 2.75rem); padding-bottom: 3rem; }
+.page { padding-top: clamp(1.5rem, 3.5vw, 2.75rem); padding-bottom: 1.75rem; }
 .page:focus { outline: none; }
-.container.news-page { padding-block: 0; }
-@media (max-width: 46rem) { .container.news-page { padding-bottom: var(--bottom-nav-space); } }
+.container.news-page { padding-top: 0; }
 .page-heading, .page-title-group {
   display: flex;
   flex-wrap: wrap;
@@ -353,6 +479,17 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
 
 .locate-button:active { background: var(--accent-soft); color: var(--accent-pressed); }
 .locate-button:disabled { cursor: wait; opacity: .6; }
+/* 위치를 찾는 동안: 핀 아이콘이 콩콩 튀어 오릅니다(옷차림 화면의 지역 표시도 같음). */
+.locate-button[aria-busy='true'] { opacity: 1; color: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .locate-button[aria-busy='true'] svg, .outfit-location[data-locating] > svg { transform-origin: 50% 100%; animation: locate-searching .9s ease-in-out infinite; }
+}
+@keyframes locate-searching {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  15% { transform: translateY(0) scale(1.08, .9); }
+  45% { transform: translateY(-28%) scale(.95, 1.05); }
+  75% { transform: translateY(0) scale(1.05, .94); }
+}
 .region-select { position: relative; }
 .region-select select {
   appearance: none;
@@ -1013,7 +1150,7 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
   .weather-comment strong { font-size: .94rem; }
   .weather-overview { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
 
-  .page { padding-bottom: calc(var(--bottom-nav-space) + .75rem); }
+  .page { padding-bottom: 1.5rem; }
 }
 
 @media (max-width: 46rem) {

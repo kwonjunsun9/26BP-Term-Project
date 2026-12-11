@@ -6,6 +6,7 @@ import { withdrawAccount } from './accountDeletion'
 import { loginDescription, loginErrorMessage, reauthenticateWithGoogle, signInWithGoogle } from './auth'
 import { auth, firestore } from './firebase'
 import { clearPendingAction } from './outfit/pendingOutfitAction'
+import { LoginConsent, openLegalDocument } from './SiteFooter'
 import type { User } from 'firebase/auth'
 
 export default function LoginMenu({ user }: { user: User | null | undefined }) {
@@ -174,9 +175,17 @@ export default function LoginMenu({ user }: { user: User | null | undefined }) {
           {!user && <img src={googleMark} width={17} height={17} alt="" />}
           {user ? '로그아웃' : 'Google 로그인'}
         </button>
-        {user && <button className="account-withdraw" type="button" onClick={openDeletion}
-          disabled={signingOut || deleting} aria-haspopup="dialog">회원탈퇴</button>}
+        {!user && <LoginConsent />}
         {notice && <p className="login-notice" role="status">{notice}</p>}
+        {/* 로그인한 뒤 계정 창 맨 아래 줄: 모바일은 이용약관·개인정보 처리방침·회원탈퇴를 한 줄에, PC는 회원탈퇴만(약관은 화면 맨 아래 하단 줄) */}
+        {user && (
+          <p className="login-legal">
+            <button type="button" className="login-legal-document" onClick={() => openLegalDocument('terms')}>이용약관</button>
+            <button type="button" className="login-legal-document" onClick={() => openLegalDocument('privacy')}>개인정보 처리방침</button>
+            <button className="account-withdraw" type="button" onClick={openDeletion}
+              disabled={signingOut || deleting} aria-haspopup="dialog">회원탈퇴</button>
+          </p>
+        )}
       </section>
       <dialog className="outfit-dialog account-withdraw-dialog" ref={confirmingDeletion}
         aria-labelledby={deletionId} aria-describedby={deletionId + '-description'}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronDown, CloudSun, LocateFixed, MapPin, Newspaper, Shirt } from 'lucide-react'
+import { ChevronDown, CloudSun, MapPin, Newspaper, Shirt } from 'lucide-react'
 import { onAuthStateChanged } from 'firebase/auth'
 import type { User } from 'firebase/auth'
 import { findAdministrativeDistrict } from './administrativeDistrict'
@@ -10,6 +10,7 @@ import { auth } from './firebase'
 import OutfitDate from './outfit/OutfitDate'
 import OutfitPanel from './outfit/OutfitPanel'
 import NewsPage from './news/NewsPage'
+import SiteFooter from './SiteFooter'
 import WeatherPanel from './WeatherPanel'
 import { isWeatherRegion, toWeatherPosition, weatherRegions } from './weather'
 import type { TouchEvent } from 'react'
@@ -200,7 +201,7 @@ export default function App() {
   const outfitHeadingMeta = (
     <div className="outfit-heading-meta">
       <OutfitDate />
-      <span className="outfit-location">
+      <span className="outfit-location" data-locating={locating || checkingPermission || undefined}>
         <MapPin size={16} aria-hidden="true" />
         {displayedLocation.district}
       </span>
@@ -256,7 +257,7 @@ export default function App() {
                   onClick={() => requestCurrentLocation()}
                   disabled={locating}
                 >
-                  <LocateFixed size={22} aria-hidden="true" />
+                  <MapPin size={26} aria-hidden="true" />
                 </button>
               </div>
               <div className="region-select">
@@ -311,6 +312,7 @@ export default function App() {
 
         {page === 'news' && <NewsPage />}
       </main>
+      <SiteFooter />
     </>
   )
 }

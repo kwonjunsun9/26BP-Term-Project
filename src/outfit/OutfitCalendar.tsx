@@ -88,8 +88,10 @@ export default function OutfitCalendar({ id, records, onOpen }: {
   const jumpTrigger = useRef<HTMLButtonElement>(null)
   const jump = useRef<HTMLDivElement>(null)
   const { dateTime: today } = useOutfitDate()
-  const [focus, setFocus] = useState(() => calendarDate(today))
+  const [focus, setFocusDate] = useState(() => calendarDate(today))
   const [view, setView] = useState<'month' | 'week'>('month')
+  // 이전·다음으로 넘길 때 새 달(주)이 들어오는 방향입니다(처음 열 때와 보기 전환 때는 움직이지 않음).
+  const [slide, setSlide] = useState<'next' | 'prev' | undefined>()
   const [jumpMonth, setJumpMonth] = useState(() => firstOfMonth(focus))
   const [jumpOpen, setJumpOpen] = useState(false)
   const [jumpHighlight, setJumpHighlight] = useState<{ date: string; phase: 'shown' | 'fading' }>()
@@ -143,9 +145,19 @@ export default function OutfitCalendar({ id, records, onOpen }: {
   const count = view === 'week' ? 7 : monthCellCount(month)
   const days = Array.from({ length: count }, (_, i) => shiftDays(start, i))
   const unit = view === 'week' ? '주' : '월'
+  const periodKey = dateKey(start)
+
+  /** 보이는 달(주)이 바뀌면, 앞으로 가는지 뒤로 가는지에 맞춰 넘기는 효과를 줍니다. */
+  function setFocus(next: Date) {
+    const nextAnchor = view === 'week' ? next : firstOfMonth(next)
+    const nextKey = dateKey(shiftDays(nextAnchor, -nextAnchor.getUTCDay()))
+    if (nextKey !== periodKey) setSlide(nextKey > periodKey ? 'next' : 'prev')
+    setFocusDate(next)
+  }
 
   function showView(nextView: typeof view) {
     if (view === nextView) return
+    setSlide(undefined)
     setView(nextView)
     requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'start', inline: 'nearest' }))
   }
@@ -257,12 +269,12 @@ export default function OutfitCalendar({ id, records, onOpen }: {
           </div>
         </div>
         {view === 'month' ? (
-          <div className="outfit-calendar-month" style={{ '--outfit-calendar-rows': count / 7 } as CSSProperties} data-outfit-scroll>
+          <div key={periodKey} className="outfit-calendar-month" style={{ '--outfit-calendar-rows': count / 7 } as CSSProperties} data-outfit-scroll data-slide={slide}>
             {weekdays.map(day => <div className="outfit-calendar-weekday" key={day}>{day}</div>)}
             {days.map(renderDay)}
           </div>
         ) : (
-          <OutfitCarousel key={dateKey(start)} id={columnsId} className="outfit-calendar-week" label="주별 옷차림 날짜 칸" item="날짜 칸 보기">
+          <OutfitCarousel key={periodKey} id={columnsId} className={slide ? `outfit-calendar-week outfit-calendar-slide-${slide}` : 'outfit-calendar-week'} label="주별 옷차림 날짜 칸" item="날짜 칸 보기">
             {days.map((day, index) => (
               <div className="outfit-calendar-column" key={dateKey(day)}>
                 <div className="outfit-calendar-weekday">{weekdays[index]}</div>

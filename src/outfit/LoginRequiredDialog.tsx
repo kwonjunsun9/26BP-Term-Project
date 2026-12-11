@@ -4,6 +4,7 @@ import googleMark from '../assets/google-mark.webp'
 import character from '../assets/wow-character.svg'
 import wordmark from '../assets/wow-wordmark.webp'
 import { loginDescription, loginErrorMessage, signInWithGoogle } from '../auth'
+import { LoginConsent } from '../SiteFooter'
 import { clearPendingAction, savePendingAction } from './pendingOutfitAction'
 import type { PendingOutfitAction } from './pendingOutfitAction'
 
@@ -69,6 +70,7 @@ export default function LoginRequiredDialog({ action, onCancel, onLogin }: {
       <button className="google-login outfit-login-button" type="button" onClick={login}>
         <img src={googleMark} width={20} height={20} alt="" />Google 로그인
       </button>
+      <LoginConsent />
       {notice && <p className="login-notice" role="status">{notice}</p>}
     </dialog>
   )

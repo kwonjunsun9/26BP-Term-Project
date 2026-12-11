@@ -62,6 +62,19 @@
   --outfit-week-card-padding: 0 .48rem .5rem;
 }
 
+/* 달력 넘기기: 다음은 오른쪽에서, 이전은 왼쪽에서 날짜 칸이 미끄러져 들어옵니다(요일 줄은 그대로). */
+@media (prefers-reduced-motion: no-preference) {
+  .outfit-calendar-month[data-slide] .outfit-calendar-day,
+  :is(.outfit-calendar-slide-next, .outfit-calendar-slide-prev) .outfit-calendar-column > .outfit-calendar-day {
+    animation: outfit-calendar-slide-in 300ms cubic-bezier(.22, .8, .3, 1) backwards;
+  }
+  .outfit-calendar-month[data-slide='prev'] .outfit-calendar-day,
+  .outfit-calendar-slide-prev .outfit-calendar-column > .outfit-calendar-day { --outfit-slide-from: -2.5rem; }
+}
+@keyframes outfit-calendar-slide-in {
+  from { opacity: 0; transform: translateX(var(--outfit-slide-from, 2.5rem)); }
+}
+
 .outfit-calendar-week .outfit-carousel {
   gap: 0;
   margin: 0;
@@ -222,6 +235,21 @@
 .outfit-calendar-month .outfit-photo {
   width: min(100cqw, 100cqh);
   border-radius: .45rem;
+  transition: transform .22s cubic-bezier(.2,.8,.3,1), box-shadow .22s cubic-bezier(.2,.8,.3,1);
+}
+/* 기록된 코디 떠오르기: 월별은 사진이, 주별은 카드가 살짝 뜹니다. */
+.outfit-calendar-week .outfit-calendar-entry.outfit-card {
+  transition: transform .22s cubic-bezier(.2,.8,.3,1), box-shadow .22s cubic-bezier(.2,.8,.3,1), border-color .15s;
+}
+@media (hover: hover) and (pointer: fine) {
+  .outfit-calendar-month .outfit-calendar-entry:has(.outfit-card-select:hover) .outfit-photo {
+    transform: translateY(-3px);
+    box-shadow: 0 .45rem 1rem #1d2a441f;
+  }
+  .outfit-calendar-week .outfit-carousel:not([data-dragging]) .outfit-calendar-entry.outfit-card:has(.outfit-card-select:hover) {
+    transform: translateY(-3px);
+    box-shadow: 0 .5rem 1.1rem #1d2a4414;
+  }
 }
 
 .outfit-calendar-month .outfit-photo svg { width: 45%; height: 45%; }
@@ -237,7 +265,7 @@
 .outfit-calendar-week .outfit-color-chip { padding-inline: .23rem; font-size: .65rem; }
 
 .outfit-picker-dialog {
-  --outfit-card-footer-height: 1.76rem;
+  --outfit-card-footer-height: 2.85rem;
   width: min(64rem, calc(100% - 1.5rem));
 }
 .outfit-record-dialog { width: min(27rem, calc(100% - 1.5rem)); }
@@ -275,16 +303,29 @@
 }
 .outfit-card-select:focus-visible { outline-offset: -2px; }
 .outfit-card:has(.outfit-card-select:hover) { border-color: #809ed5; }
+/* "이 코디 기록하기": 카드 아래 검은 버튼 모양(카드 전체가 눌리는 버튼입니다) */
 .outfit-card-select-label {
+  display: flex;
   height: var(--outfit-card-footer-height);
   flex: none;
   margin-block-start: auto;
-  padding-top: .5rem;
-  color: var(--accent);
+  padding-top: .65rem;
+  /* 버튼 모양은 그림일 뿐이라 클릭을 가로채지 않게 합니다(눌림 효과로 위에 올라와도 아래 카드 버튼이 눌리도록). */
+  pointer-events: none;
+}
+.outfit-card-select-label > span {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  border-radius: .5rem;
+  background: var(--accent);
+  color: white;
   font-size: .84rem;
   font-weight: 750;
-  text-align: center;
+  transition: background-color .15s, transform 260ms cubic-bezier(.3, 1.6, .5, 1);
 }
+.outfit-card:has(.outfit-card-select:hover) .outfit-card-select-label > span { background: var(--accent-pressed); }
+.outfit-card:has(.outfit-card-select:active:not(:disabled)) .outfit-card-select-label > span { transform: scale(.96); transition-duration: 90ms; }
 
 .outfit-record-dialog .outfit-card-heading h3 { font-size: .95rem; }
 .outfit-record-footer { margin-top: .85rem; }
@@ -293,15 +334,45 @@
   width: 100%;
   min-height: 2.35rem;
   padding: .36rem .8rem;
-  border: 1px solid #e6c8ce;
+  border: 1px solid #c77885;
   border-radius: .5rem;
-  background: var(--surface);
+  background: #fff1f3;
   color: #9d293d;
   font-size: .87rem;
   font-weight: 730;
   cursor: pointer;
 }
-.outfit-record-delete:hover { background: #fff1f3; border-color: #c77885; }
+.outfit-record-delete:hover { background: #ffe3e8; border-color: #b85d6c; }
+/* 누르는 동안 살짝 눌려 작아지고, 떼면 톡 튕기며 돌아옵니다(내 코디에 등록하기와 같은 효과). */
+.outfit-record-delete { transition: transform 260ms cubic-bezier(.3, 1.6, .5, 1), background-color .15s, border-color .15s; }
+.outfit-record-delete:active:not(:disabled) { transform: scale(.96); transition-duration: 90ms; transition-timing-function: ease-out; }
+@media (prefers-reduced-motion: reduce) { .outfit-record-delete, .outfit-record-delete:active:not(:disabled) { transform: none; } }
+
+/* AI 추천 코디 창의 "내 코디에 등록하기": 확인 창 "예"와 같은 검은 바탕 */
+.outfit-register {
+  display: block;
+  width: 100%;
+  min-height: 2.35rem;
+  padding: .36rem .8rem;
+  border: 1px solid var(--accent);
+  border-radius: .5rem;
+  background: var(--accent);
+  color: white;
+  font-size: .87rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.outfit-register:hover { background: var(--accent-pressed); }
+/* 누르는 동안 살짝 눌려 작아지고, 떼면 톡 튕기며 돌아옵니다. */
+.outfit-register { transition: transform 260ms cubic-bezier(.3, 1.6, .5, 1), background-color .15s; }
+.outfit-register:active:not(:disabled) { transform: scale(.96); transition-duration: 90ms; transition-timing-function: ease-out; }
+@media (prefers-reduced-motion: reduce) { .outfit-register, .outfit-register:active:not(:disabled) { transform: none; } }
+.outfit-register:disabled { cursor: default; opacity: .6; }
+.outfit-record-dialog .outfit-card-heading h3 { display: flex; align-items: center; gap: .32rem; }
+
+/* 오늘의 코디: AI 추천 카드 전체를 눌러 창을 엽니다(위 아이콘 버튼은 그 위에 놓입니다). */
+.outfit-today-card:has(> .outfit-card-select) { position: relative; }
+.outfit-today-card:has(> .outfit-card-select) .outfit-card-heading button { position: relative; }
 
 @media (max-width: 46rem) {
   .outfit-picker-dialog .outfit-card, .outfit-picker-dialog .outfit-add-card { min-width: 0; }
