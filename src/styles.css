@@ -1244,19 +1244,14 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
     padding: .375rem max(.75rem, env(safe-area-inset-right)) .875rem max(.75rem, env(safe-area-inset-left));
     border-radius: 0 0 1.25rem 1.25rem;
     background: var(--header-bg);
-    box-shadow: 0 .75rem 1.5rem #00000026, 0 0 0 100vmax #0000;
+    box-shadow: 0 .75rem 1.5rem #00000026;
     visibility: hidden;
     transform: translateY(-100%);
-    transition: transform .26s cubic-bezier(.2, .8, .3, 1), box-shadow .2s ease, visibility 0s linear .26s;
+    transition: transform .26s cubic-bezier(.2, .8, .3, 1), visibility 0s linear .26s;
   }
-  /* 아래 화면을 어둡게 하는 것은 메뉴 둘레의 큰 그림자로 한다. Safari(iOS 26)는 화면 아래 끝에 닿은 고정 요소의
-     바탕색으로 하단 주소창 뒤를 칠해서, 고정된 막에 어두운 바탕색을 주면 주소창 뒤가 검게 보였다. */
-  .app-header[data-menu-open] .navigation {
-    visibility: visible;
-    transform: none;
-    box-shadow: 0 .75rem 1.5rem #00000026, 0 0 0 100vmax #0000004d;
-    transition-delay: 0s;
-  }
+  /* 메뉴가 열려도 아래 화면은 어둡게 하지 않는다. Safari(iOS 26)의 하단 주소창은 뒤 화면이 비쳐 보여서,
+     화면 아래까지 어둡게 하면 주소창 둘레가 검은 바처럼 보였다. */
+  .app-header[data-menu-open] .navigation { visibility: visible; transform: none; transition-delay: 0s; }
   .navigation-icon { display: grid; }
   .header-actions { --nav-icon-size: 1.25rem; }
   .navigation a, .navigation a:active {
@@ -1273,7 +1268,7 @@ h2 { font-size: clamp(1.2rem, 2vw, 1.375rem); }
   .navigation a:active { color: #fff; background: #ffffff1f; }
   .navigation a[aria-current='page'] { background: #fff; color: var(--header-bg); font-weight: 750; }
 
-  /* 메뉴 바깥을 누르면 닫히게 하는 투명한 막. 바탕색은 늘 두지 않는다(위 그림자 설명 참고). */
+  /* 메뉴 바깥을 누르면 닫히게 하는 투명한 막. 바탕색은 두지 않는다(위 설명 참고). */
   .menu-scrim {
     position: fixed;
     z-index: -2;
