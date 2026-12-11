@@ -290,7 +290,7 @@ export function mountNews(root) {
         const date = new Date(publishedAt);
         addElement(metadata, 'time', '', pressDate.format(date)).dateTime = publishedAt;
       }
-      addElement(link, 'span', 'external', '>').setAttribute('aria-hidden', 'true');
+      addElement(link, 'span', 'external').setAttribute('aria-hidden', 'true');
     }
   }
 
@@ -1014,7 +1014,7 @@ export function mountNews(root) {
         const date = new Date(article.publishedAt);
         addElement(metadata, 'time', '', pressDate.format(date)).dateTime = date.toISOString();
       }
-      addElement(link, 'span', 'external', '>').setAttribute('aria-hidden', 'true');
+      addElement(link, 'span', 'external').setAttribute('aria-hidden', 'true');
     }
     hotDialog.showModal();
   }
@@ -1185,7 +1185,7 @@ export function mountNews(root) {
           addElement(metadata, 'time', '', pressDate.format(date)).dateTime = date.toISOString();
         }
       }
-      addElement(link, 'span', 'external', '>').setAttribute('aria-hidden', 'true');
+      addElement(link, 'span', 'external').setAttribute('aria-hidden', 'true');
     }
   }
 
