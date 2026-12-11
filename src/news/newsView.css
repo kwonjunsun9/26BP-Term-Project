@@ -40,7 +40,10 @@
   .page-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 22px; }
   h1, h2 { letter-spacing: -.045em; line-height: 1.22; }
   /* 날씨·옷차림 제목과 같은 글꼴·크기·굵기입니다. */
-  h1 { font-family: 'Pretendard Variable', system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; font-size: clamp(2rem, 4vw, 2.75rem); font-weight: 800; line-height: 1.25; }
+  /* 제목 글꼴은 바깥 화면(styles.css)에서 정한 Paperlogy를 그대로 씁니다. */
+  h2 { font-family: var(--font-title, 'Pretendard Variable', system-ui, sans-serif); }
+  h1 { font-family: 'Pretendard Variable', system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; }
+  h1 { font-size: clamp(2rem, 4vw, 2.75rem); font-weight: 800; line-height: 1.25; }
   .page-title-group { display: flex; align-items: center; gap: .5rem; min-width: 0; }
   .page-character { flex: none; width: 3.75rem; height: auto; }
   /* 키워드 검색 화면: 해 캐릭터 대신 '<' 버튼(누르면 News 첫 화면) */
@@ -91,6 +94,8 @@
   .trend-heading h2 { font-size: 1.26rem; }
   .trend-ticker .term, .trend-ticker .rank { font-size: 1.1rem; }
   .trend-heading h2 { letter-spacing: -.04em; white-space: nowrap; }
+  /* 제목 글꼴(Paperlogy)은 글자 폭이 촘촘해서 자간을 거의 줄이지 않습니다. */
+  h2, .trend-heading h2 { letter-spacing: -.01em; }
   .trend-toggle {
     display: grid;
     place-items: center;

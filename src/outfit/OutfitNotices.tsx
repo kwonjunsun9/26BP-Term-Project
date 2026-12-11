@@ -4,6 +4,9 @@ import type { OutfitStore } from './outfitStore'
 
 const icons = { check: Check, duplicate: Check, pencil: Pencil, star: Star, delete: Trash2, error: AlertCircle, conflict: AlertTriangle }
 const maxVisibleNotices = 3
+/** 이미 한 번 튀어나온 알림입니다. 알림 묶음은 열린 창(편집·확인·달력 창) 안으로 옮겨 다니며 다시 그려지는데,
+ *  그때마다 등장 효과가 또 나오면 같은 알림이 여러 번 뜬 것처럼 보여서, 두 번째부터는 효과 없이 그대로 보여 줍니다. */
+const appeared = new WeakSet<OutfitNotice>()
 
 export type OutfitUndo = {
   apply: (store: OutfitStore) => OutfitStore | undefined
@@ -98,6 +101,7 @@ export default function OutfitNotices({ notices, pending, onUndo }: {
   onUndo: (notice: OutfitNotice) => void
 }) {
   const latest = notices[0]
+  useEffect(() => { notices.forEach((notice) => appeared.add(notice)) }, [notices])
   return (
     <div className="outfit-toast-stack">
       <p className="outfit-sr-only" role="status" aria-atomic="true">
@@ -107,7 +111,8 @@ export default function OutfitNotices({ notices, pending, onUndo }: {
         const { id, text, detail, icon = 'check', undo, exiting } = notice
         const Icon = icons[icon]
         return (
-          <div key={id} className={`outfit-toast${exiting ? ' outfit-toast-exiting' : ''}`} data-icon={icon}>
+          <div key={id} className={`outfit-toast${exiting ? ' outfit-toast-exiting' : ''}`} data-icon={icon}
+            data-appeared={appeared.has(notice) || undefined}>
             <span className="outfit-toast-icon"><Icon size={17} aria-hidden="true" /></span>
             <div className="outfit-toast-copy">
               <p className="outfit-toast-text">{text}</p>
