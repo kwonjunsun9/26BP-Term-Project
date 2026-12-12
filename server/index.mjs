@@ -46,5 +46,9 @@ async function serveApp(req, res) {
 
 const port = Number(process.env.PORT ?? 3000)
 createServer((req, res) => {
-  void weatherMiddleware(req, res, () => newsMiddleware(req, res, () => serveApp(req, res))).catch(() => res.writeHead(400).end())
+  void weatherMiddleware(req, res, () => newsMiddleware(req, res, () => serveApp(req, res))).catch(() => {
+    // 응답을 이미 보내기 시작했다면 상태 코드를 바꿀 수 없으니 연결만 닫는다.
+    if (res.headersSent) res.destroy()
+    else res.writeHead(500).end()
+  })
 }).listen(port, '0.0.0.0', () => console.log(`WOW http://localhost:${port}`))

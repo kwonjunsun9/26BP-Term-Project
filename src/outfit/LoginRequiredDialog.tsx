@@ -5,14 +5,8 @@ import character from '../assets/wow-character.svg'
 import wordmark from '../assets/wow-wordmark.webp'
 import { expectAuthReload, loginDescription, loginErrorMessage, signInWithGoogle } from '../auth'
 import { LoginConsent } from '../SiteFooter'
-import { clearPendingAction, savePendingAction } from './pendingOutfitAction'
-import type { PendingOutfitAction } from './pendingOutfitAction'
 
-export default function LoginRequiredDialog({ action, onCancel, onLogin }: {
-  action?: PendingOutfitAction
-  onCancel: () => void
-  onLogin: (uid: string) => void
-}) {
+export default function LoginRequiredDialog({ onCancel }: { onCancel: () => void }) {
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -33,27 +27,18 @@ export default function LoginRequiredDialog({ action, onCancel, onLogin }: {
   }
 
   async function login() {
-    if (action && notice && !savePendingAction(action)) {
-      setNotice('임시 저장에 실패했습니다.')
-      return
-    }
     const attempt = ++loginAttempt.current
     setNotice('')
     try {
-      // 이어서 할 작업이 없으면 계정 상태가 바뀌는 즉시 새로고침한다(auth.ts의 expectAuthReload).
-      if (!action) expectAuthReload(true)
-      const user = await signInWithGoogle()
+      // 계정 상태가 바뀌는 즉시 새로고침한다(auth.ts의 expectAuthReload).
+      expectAuthReload(true)
+      await signInWithGoogle()
       if (attempt !== loginAttempt.current) return
-      if (action) {
-        onLogin(user.uid)
-        return
-      }
       // 로그인 전에 누른 버튼은 이어서 실행하지 않으므로, 상단 로그인과 같이 화면을 한 번 새로고침한다.
       window.location.reload()
     } catch (error) {
       expectAuthReload(false)
       if (attempt !== loginAttempt.current || !dialog.current?.open) return
-      clearPendingAction()
       setNotice(loginErrorMessage(error))
     }
   }

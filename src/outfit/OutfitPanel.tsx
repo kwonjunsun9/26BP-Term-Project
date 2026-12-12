@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import RetryButton from '../RetryButton'
 import type { ReactNode } from 'react'
 import { FirebaseError } from 'firebase/app'
@@ -21,8 +21,6 @@ import { restoreDeletedOutfit, undoOutfitEdit, undoRecordEdit } from './outfitEd
 import { deleteRecordCommand } from './outfitRecordCommand'
 import { advanceOutfitRound, findRecordedOutfit, matchingCatalogPhoto, outfitDisplayTitle, readOutfitRound, sameOutfitPieces } from './outfitStore'
 import type { OutfitList, OutfitRecord, OutfitStore, PersonalOutfit } from './outfitStore'
-import { clearPendingAction, savePendingAction, takePendingAction } from './pendingOutfitAction'
-import type { PendingOutfitAction } from './pendingOutfitAction'
 import { getOutfitRecommendation, outfitStyles, pieceKinds, replaceOutfitRecommendation } from './recommendation'
 import type { OutfitStyle, OutfitTab, RecommendedOutfit } from './recommendation'
 import './outfit.css'
@@ -261,11 +259,9 @@ function ConfirmDialog({ message, onConfirm, onClose, children }: {
   )
 }
 
-export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, position, fallbackAttempt, headingMeta }: {
+export default function OutfitPanel({ uid, position, fallbackAttempt, headingMeta }: {
   headingMeta?: ReactNode
   uid?: string
-  resumeAfterLogin: boolean
-  onOutfitLogin: (uid: string | undefined) => void
   position: WeatherPosition | null
   fallbackAttempt: number
 }) {
@@ -287,7 +283,7 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, posi
   const detailOutfit = outfitDetail ? store.outfits.find(({ id }) => id === outfitDetail.outfitId) : undefined
   const [deleteRequest, setDeleteRequest] = useState<{ kind: 'outfit'; outfitId: string; source: OutfitList } | { kind: 'record'; date: string } | null>(null)
   const { notices, addNotice, dismiss } = useOutfitNotices()
-  const [loginPrompt, setLoginPrompt] = useState<{ action?: PendingOutfitAction } | null>(null)
+  const [loginPrompt, setLoginPrompt] = useState(false)
   const [pending, setPending] = useState(false)
   const saving = useRef(false)
   const weather = useOutfitWeather(position, fallbackAttempt)
@@ -304,36 +300,13 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, posi
   const hasFeelsLikeTemperature = feelsLike != null && Number.isFinite(feelsLike)
   const todayRecommendations = getListRecommendations('today', todayTab)
 
-  const resumeAction = useEffectEvent(() => {
-    const action = takePendingAction()
-    onOutfitLogin(undefined)
-    if (!action) {
-      setStatus({ text: '임시로 저장한 작업을 찾을 수 없습니다. 다시 시도해 주세요.', visible: true })
-      return
-    }
-    if (action.kind === 'save-draft') {
-      setEditor({ source: action.source, initial: action.draft, favorite: action.favorite ?? false, editing: action.editing })
-    } else if (action.kind === 'record') {
-      void recordOutfit(action.date, { suggestion: action.suggestion }, action.suggestion.styles[0])
-    } else {
-      void addRecommendationFavorite(action.suggestion, 'today', action.suggestion.styles[0])
-    }
-  })
-
-  useEffect(() => {
-    if (canWrite && resumeAfterLogin) resumeAction()
-  }, [canWrite, resumeAfterLogin])
-
-  // 로그인 전에 누른 버튼(기록·즐겨찾기·등록 등)은 로그인한 뒤 이어서 실행하지 않고 없던 일로 합니다.
-  function requireLogin(_action?: PendingOutfitAction) {
-    clearPendingAction()
-    onOutfitLogin(undefined)
-    setLoginPrompt({})
+  // 로그인 전에 누른 버튼(기록·즐겨찾기·등록 등)은 로그인한 뒤 이어서 실행하지 않고, 로그인하면 화면을 새로 불러옵니다.
+  function requireLogin() {
+    setLoginPrompt(true)
   }
 
   function cancelLogin() {
-    clearPendingAction()
-    setLoginPrompt(null)
+    setLoginPrompt(false)
   }
 
   function preferencesFor(source: OutfitList) {
@@ -443,7 +416,7 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, posi
   async function saveOutfit(draft: OutfitDraft) {
     if (!editor) return
     if (!uid && editor.source !== 'record') {
-      requireLogin({ kind: 'save-draft', draft, source: editor.source, favorite: editor.favorite })
+      requireLogin()
       return
     }
     if (!canWrite) {
@@ -541,7 +514,7 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, posi
 
   async function addRecommendationFavorite(suggestion: RecommendedOutfit, source: OutfitList, tab: OutfitTab) {
     if (!uid) {
-      requireLogin({ kind: 'favorite', suggestion })
+      requireLogin()
       return
     }
     if (!canWrite) return
@@ -585,7 +558,7 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, posi
     const draft = { ...suggestionDraft(tab, suggestion), showDefaultTitle: true }
     if (!uid) {
       setRecommendationDetail(null)
-      requireLogin({ kind: 'save-draft', draft, source, favorite: false })
+      requireLogin()
       return
     }
     if (!canWrite) {
@@ -646,7 +619,7 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, posi
 
   async function recordOutfit(date: string, { outfit, suggestion }: OutfitEntry, tab: OutfitTab, fromCalendar = false) {
     if (!uid) {
-      if (suggestion) requireLogin({ kind: 'record', date, suggestion })
+      if (suggestion) requireLogin()
       return
     }
     if (!canWrite) return
@@ -972,7 +945,7 @@ export default function OutfitPanel({ uid, resumeAfterLogin, onOutfitLogin, posi
           onClose={() => setEditor(null)}
         />
       )}
-      {loginPrompt && <LoginRequiredDialog action={loginPrompt.action} onCancel={cancelLogin} onLogin={onOutfitLogin} />}
+      {loginPrompt && <LoginRequiredDialog onCancel={cancelLogin} />}
     </div>
   )
 }

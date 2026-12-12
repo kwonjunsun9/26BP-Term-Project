@@ -22,6 +22,7 @@ PC에서는 상단 메뉴로, 휴대폰에서는 상단 ☰ 메뉴로 화면을 
 ### Weather
 
 - 처음 열면 현재 위치의 날씨를 보여 줍니다. 위치를 확인하지 못하면 상단 알림을 띄우고 선택한 지역의 날씨를 보여 줍니다.
+  - 브라우저는 HTTPS 또는 localhost에서만 위치를 알려 줍니다. 배포 주소는 HTTP라서 현재 위치를 받지 못하고, 처음부터 선택한 지역(기본: 서울)의 날씨를 보여 줍니다.
 - 현재 날씨와 시간별·주간 예보는 기상청 단기예보, 자외선 지수는 기상청 생활기상지수, 미세먼지는 에어코리아 데이터를 사용합니다.
 - 시간별 예보는 좌우 버튼이나 드래그로 넘겨 볼 수 있습니다.
 
@@ -119,7 +120,7 @@ npx --yes firebase-tools@15.38.1 emulators:exec --project demo-won --only auth,f
 | `outfit-recommendation`, `outfit-piece-options` | 기온별 추천과 비·바람·미세먼지 팁, 의상 선택지 |
 | `outfit-validation`, `outfit-device-settings` | 코디 입력 검사, 기기 설정 저장 |
 | `outfit-edit-command`, `outfit-record-command` | 수정·삭제의 실행 취소 |
-| `account-connection-state`, `account-outfit-connection`, `pending-outfit-action` | 계정 연결 상태 전환과 진단 |
+| `account-connection-state`, `account-outfit-connection` | 계정 연결 상태 전환과 진단 |
 | `outfit-firestore.emulator` | Firestore 규칙(본인만 접근), 다른 화면의 변경 반영, 삭제 복원 |
 
 ## 디자인 패턴

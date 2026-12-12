@@ -5,7 +5,6 @@ import googleMark from './assets/google-mark.webp'
 import { withdrawAccount } from './accountDeletion'
 import { expectAuthReload, loginDescription, loginErrorMessage, reauthenticateWithGoogle, signInWithGoogle } from './auth'
 import { auth, firestore } from './firebase'
-import { clearPendingAction } from './outfit/pendingOutfitAction'
 import { LoginConsent, openLegalDocument } from './SiteFooter'
 import type { User } from 'firebase/auth'
 
@@ -100,7 +99,6 @@ export default function LoginMenu({ user }: { user: User | null | undefined }) {
       await reauthenticateWithGoogle(user)
       verified = true
       await withdrawAccount(auth, firestore, user)
-      clearPendingAction()
       confirmingDeletion.current?.close()
       setNotice('회원탈퇴가 완료됐어요.')
       setMode('click')
