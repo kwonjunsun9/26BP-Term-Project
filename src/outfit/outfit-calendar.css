@@ -221,7 +221,9 @@
 
 /* + 표시는 누른(또는 마우스를 올린·키보드로 고른) 날짜에만 보인다. 휴대폰에서도 모든 칸에 보이지 않게 한다. */
 .outfit-calendar-plus { opacity: 0; transition: opacity .15s ease; }
-.outfit-calendar-add:is(:focus-visible, :active) .outfit-calendar-plus { opacity: 1; }
+.outfit-calendar-add:active .outfit-calendar-plus { opacity: 1; }
+/* 창을 닫으면 누른 칸으로 초점이 돌아온다. 터치·마우스로 눌렀을 때는 + 표시를 남기지 않고, 키보드로 고를 때만 보인다. */
+:root:not([data-input='pointer']) .outfit-calendar-add:focus-visible .outfit-calendar-plus { opacity: 1; }
 
 @media (hover: hover) and (pointer: fine) {
   .outfit-calendar-add:hover { background: #eef2f966; box-shadow: inset 0 0 0 1px var(--point); }
