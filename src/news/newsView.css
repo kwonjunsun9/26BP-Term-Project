@@ -30,6 +30,8 @@
   body { margin: 0; line-height: 1.5; }
   h1, h2, p { margin: 0; }
   button, input { font: inherit; color: inherit; }
+  /* iPhone Safari가 입력할 때 화면을 확대하지 않도록 터치 기기에서는 입력칸 글자를 16px로 둔다(styles.css와 같음). */
+  @media (pointer: coarse) { input, select, textarea { font-size: 16px !important; } }
   button { cursor: pointer; }
   a { color: inherit; }
   :focus-visible { outline: 3px var(--focus-ring-style, solid) var(--accent); outline-offset: 3px; }
@@ -715,7 +717,7 @@
   .section-info summary svg { display: block; }
   .section-info p {
     position: absolute;
-    z-index: 2;
+    z-index: 6; /* 분야별·언론사별 넘김 버튼(z-index 2)보다 위에 보이게 한다. */
     inset: 100% 0 auto auto;
     width: max-content;
     max-width: calc(100vw - 48px); /* 도움말은 화면이 넓으면 한 줄로 */

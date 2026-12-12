@@ -57,6 +57,11 @@ a, button, select {
 :root[data-input='pointer'] :focus-visible,
 :root[data-input='pointer'] .outfit-piece-picker:has(.outfit-piece-custom:focus-visible) { outline: none !important; }
 
+/* iPhone Safari는 글자가 16px보다 작은 입력칸을 누르면 화면을 확대한다. 터치 기기에서는 입력칸 글자를 16px로 둔다. */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: 16px !important; }
+}
+
 .container {
   width: min(100%, 67rem);
   margin-inline: auto;

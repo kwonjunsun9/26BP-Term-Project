@@ -186,12 +186,27 @@ export default function OutfitCalendar({ id, records, onOpen }: {
     if (view === nextView) return
     setSlide(undefined)
     setView(nextView)
+    showCalendar()
+  }
+
+  /** 월별·주별 전환, 날짜 이동, 오늘 버튼 모두 달력 전체가 화면 위쪽부터 보이도록 같은 방식으로 옮긴다. */
+  function showCalendar() {
     requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'start', inline: 'nearest' }))
   }
 
   function goToDate(date: string) {
     setFocus(calendarDate(date))
-    requestAnimationFrame(() => document.getElementById(`${id}-day-${date}`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }))
+    showCalendar()
+    // 주별 화면은 휴대폰에서 옆으로 넘기는 줄이므로, 고른 날짜가 보이게 가로로만 옮긴다.
+    requestAnimationFrame(() => {
+      const day = document.getElementById(`${id}-day-${date}`)
+      const track = day?.closest<HTMLElement>('.outfit-carousel')
+      if (!day || !track) return
+      const dayBounds = day.getBoundingClientRect()
+      const trackBounds = track.getBoundingClientRect()
+      if (dayBounds.left >= trackBounds.left && dayBounds.right <= trackBounds.right) return
+      track.scrollBy({ left: dayBounds.left - trackBounds.left - (trackBounds.width - dayBounds.width) / 2 })
+    })
   }
 
   function goToToday() {

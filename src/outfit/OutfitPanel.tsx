@@ -139,6 +139,32 @@ function playPop(button: HTMLElement, kind: 'check' | 'star' | 'unstar' | 'spin'
   window.setTimeout(() => { if (button.dataset.pop === kind) delete button.dataset.pop }, 600)
 }
 
+const sizerPieces = { outer: ['아우터', '색'], top: ['상의', '색'], bottom: ['하의', '색'], shoes: ['신발', '색'] } as const
+
+/**
+ * '코디 추가' 카드 안에 보이지 않는 추천 코디 카드 모양을 깔아 둔다.
+ * 그래서 옆에 다른 카드가 없을 때(빈 즐겨찾기)도 화면 너비와 관계없이 다른 탭의 카드와 높이가 같다.
+ */
+function AddCardSizer({ source }: { source: OutfitList }) {
+  return (
+    <span className={`outfit-add-card-sizer outfit-card${source === 'today' ? ' outfit-today-card' : ''}`} aria-hidden="true">
+      <span className="outfit-card-heading">
+        <span className="outfit-card-heading-label">
+          <span className="outfit-card-title"><RecommendationIcon />AI 추천 코디</span>
+          <span className="outfit-icon-button outfit-refresh"><RefreshCw size={17} /></span>
+        </span>
+        <span className="outfit-card-actions">
+          {source === 'today' && <span className="outfit-icon-button"><Check size={19} /></span>}
+          <span className="outfit-icon-button"><Star size={20} /></span>
+        </span>
+      </span>
+      <span className="outfit-photo" />
+      <OutfitPieces pieces={sizerPieces} />
+      {source === 'picker' && <span className="outfit-card-select-label"><span>이 코디 기록하기</span></span>}
+    </span>
+  )
+}
+
 function newOutfitId() {
   return crypto.randomUUID?.() ?? (Date.now().toString(36) + Math.random().toString(36).slice(2))
 }
@@ -796,6 +822,7 @@ export default function OutfitPanel({ uid, position, fallbackAttempt, headingMet
               </div>
             ))}
             <button id={prefix + '-add'} type="button" className="outfit-add-card" disabled={!ready || pending} aria-haspopup="dialog" onClick={() => startAdding(source, tab)}>
+              <AddCardSizer source={source} />
               <span><span className="outfit-plus"><Plus size={24} aria-hidden="true" /></span>코디 추가</span>
             </button>
           </OutfitCarousel>

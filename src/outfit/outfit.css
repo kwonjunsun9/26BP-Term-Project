@@ -574,7 +574,7 @@
   .outfit-today-card .outfit-card-heading-label { flex-basis: 100%; }
 }
 
-.outfit-card-heading h2 {
+.outfit-card-heading :is(h2, .outfit-card-title) {
   min-width: 0;
   font-size: 1.0625rem;
   font-weight: 750;
@@ -582,8 +582,8 @@
   overflow-wrap: anywhere;
 }
 
-.outfit-card-heading h2:has(> svg) { display: flex; align-items: center; gap: .3rem; }
-.outfit-card-heading h2 svg { flex: none; margin-inline-start: -1.8px; }
+.outfit-card-heading :is(h2, .outfit-card-title):has(> svg) { display: flex; align-items: center; gap: .3rem; }
+.outfit-card-heading :is(h2, .outfit-card-title) svg { flex: none; margin-inline-start: -1.8px; }
 .outfit-card-actions { display: flex; gap: .1rem; margin-inline-start: auto; }
 .outfit-icon-button {
   display: grid;
@@ -719,13 +719,19 @@
   cursor: pointer;
 }
 
-.outfit-add-card::before {
+/* 보이지 않는 카드 모양(OutfitPanel의 AddCardSizer)이 높이를 정한다. 혼자 있어도 다른 카드와 높이가 같다. */
+.outfit-add-card > .outfit-add-card-sizer {
+  display: block;
   grid-area: 1/1;
-  align-self: start;
-  width: 100%;
-  aspect-ratio: 1;
-  margin-block-end: calc(var(--outfit-head) + var(--outfit-piece-gap) + 4 * var(--outfit-piece-height) + var(--outfit-card-footer-height, 0rem));
-  content: '';
+  place-self: start stretch;
+  justify-items: normal;
+  min-width: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 400;
+  text-align: start;
+  visibility: hidden;
 }
 
 .outfit-add-card > span { display: grid; grid-area: 1/1; place-self: center; justify-items: center; gap: .5rem; }
