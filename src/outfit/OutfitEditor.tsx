@@ -8,7 +8,7 @@ import { outfitStyles, pieceKinds, pieceLabels } from './recommendation'
 import type { OutfitStyle, PieceKind, Pieces } from './recommendation'
 import { findCatalogPhoto, matchingCatalogPhoto } from './outfitStore'
 import type { PersonalOutfit } from './outfitStore'
-import { outfitTitleLimit, validateOutfitDraft } from './outfitValidation'
+import { outfitTitleLimit, photoLimit, validateOutfitDraft } from './outfitValidation'
 import type { OutfitValidationError } from './outfitValidation'
 
 export type OutfitDraft = Omit<PersonalOutfit, 'id' | 'recommendationId'>
@@ -27,18 +27,38 @@ type EditorProps = {
   onClose: () => void
 }
 
+// 원본 파일은 크게 받아도 저장하기 전에 줄여서 압축하므로, 원본 용량 제한은 기기 메모리를 지키는 정도로만 둔다.
+const sourcePhotoLimit = 25 * 1024 * 1024
+const photoSides = [640, 480, 360]
+const photoQualities = [.86, .72, .6]
+
+class PhotoTooLargeError extends Error {}
+
 async function preparePhoto(file: File) {
   const image = await createImageBitmap(file)
   try {
-    const maxSide = 640
-    const ratio = Math.min(1, maxSide / Math.max(image.width, image.height))
     const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(image.width * ratio))
-    canvas.height = Math.max(1, Math.round(image.height * ratio))
     const context = canvas.getContext('2d')
     if (!context) throw new Error('Photo preview unavailable')
-    context.drawImage(image, 0, 0, canvas.width, canvas.height)
-    return canvas.toDataURL('image/webp', .86)
+    // Safari는 WebP로 저장하지 못하고 PNG를 돌려주므로(용량이 커져 저장 한도를 넘음) JPEG로 대신 압축한다.
+    const type = canvas.toDataURL('image/webp').startsWith('data:image/webp') ? 'image/webp' : 'image/jpeg'
+    // 저장 한도(Firestore 규칙과 같은 photoLimit)에 들어올 때까지 크기와 화질을 조금씩 낮춘다.
+    for (const maxSide of photoSides) {
+      const ratio = Math.min(1, maxSide / Math.max(image.width, image.height))
+      canvas.width = Math.max(1, Math.round(image.width * ratio))
+      canvas.height = Math.max(1, Math.round(image.height * ratio))
+      if (type === 'image/jpeg') {
+        // JPEG는 투명한 부분을 검게 칠하므로 흰 바탕을 먼저 깐다.
+        context.fillStyle = '#fff'
+        context.fillRect(0, 0, canvas.width, canvas.height)
+      }
+      context.drawImage(image, 0, 0, canvas.width, canvas.height)
+      for (const quality of photoQualities) {
+        const photo = canvas.toDataURL(type, quality)
+        if (photo.length <= photoLimit) return photo
+      }
+    }
+    throw new PhotoTooLargeError()
   } finally {
     image.close()
   }
@@ -115,9 +135,14 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, pe
     const request = ++photoRequest.current
     setPhotoError('')
     clearDraftError('photo')
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 1_500_000) {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
       setBusy(false)
-      setPhotoError('1.5MB 이하의 JPG, PNG, WebP 사진을 선택해 주세요.')
+      setPhotoError('JPG, PNG, WebP 사진을 선택해 주세요.')
+      return
+    }
+    if (file.size > sourcePhotoLimit) {
+      setBusy(false)
+      setPhotoError('25MB 이하의 사진을 선택해 주세요.')
       return
     }
     setBusy(true)
@@ -127,8 +152,12 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, pe
         setPhoto(next)
         setCatalogPhoto(undefined)
       }
-    } catch {
-      if (request === photoRequest.current) setPhotoError('사진을 읽을 수 없어요. 다시 선택해 주세요.')
+    } catch (error) {
+      if (request === photoRequest.current) {
+        setPhotoError(error instanceof PhotoTooLargeError
+          ? '사진을 저장할 수 있는 크기로 줄이지 못했어요. 다른 사진을 골라 주세요.'
+          : '사진을 읽을 수 없어요. 다시 선택해 주세요.')
+      }
     } finally {
       if (request === photoRequest.current) setBusy(false)
     }

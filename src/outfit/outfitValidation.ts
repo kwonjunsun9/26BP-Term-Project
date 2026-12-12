@@ -4,7 +4,7 @@ import { outfitStyles, pieceLabels } from './recommendation.ts'
 export const outfitTitleLimit = 8
 const pieceNameLimit = 20
 const pieceColorLimit = 32
-const photoLimit = 700_000
+export const photoLimit = 700_000
 
 export type OutfitValidationError = {
   ok: false
