@@ -890,7 +890,7 @@
   font-weight: 720;
   cursor: pointer;
 }
-.outfit-primary:disabled { opacity: .6; cursor: default; }
+.outfit-primary:disabled { background: #e6e9ee; color: #8b93a1; cursor: default; }
 .outfit-error { margin: .5rem 0; color: #9d2736; font-size: .8rem; }
 
 .outfit-storage-notice {

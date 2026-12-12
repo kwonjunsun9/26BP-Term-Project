@@ -7,7 +7,7 @@ import { colorChipStyle } from './outfitColors'
 import { customPieceValue, isListedPiece, pieceOptionGroups } from './outfitPieceOptions'
 import { outfitStyles, pieceKinds, pieceLabels } from './recommendation'
 import type { OutfitStyle, PieceKind, Pieces } from './recommendation'
-import { findCatalogPhoto, matchingCatalogPhoto } from './outfitStore'
+import { encodeOutfitSnapshot, findCatalogPhoto, matchingCatalogPhoto } from './outfitStore'
 import type { PersonalOutfit } from './outfitStore'
 import { outfitTitleLimit, photoLimit, validateOutfitDraft } from './outfitValidation'
 import type { OutfitValidationError } from './outfitValidation'
@@ -89,6 +89,16 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, pe
   const preview = matchingCatalogPhoto(pieces, catalogPhoto) && catalogPhotoPreview
   const hasPhoto = Boolean(photo || preview)
   const photoMessage = draftError?.field === 'photo' ? draftError.message : photoError
+  const chosenPieces: Pieces = {}
+  for (const kind of pieceKinds) {
+    const [name = '', color = ''] = pieces[kind] ?? []
+    if (name.trim() && !hiddenKinds.includes(kind)) chosenPieces[kind] = [name.trim(), color]
+  }
+  const draft = { title: title.trim(), style, pieces: chosenPieces, photo, catalogPhoto }
+  // 창을 열 때의 내용을 기억해 두고, 수정 창에서 바뀐 것이 없으면 수정하기 버튼을 누를 수 없게 한다.
+  const draftSnapshot = encodeOutfitSnapshot(draft)
+  const [openedSnapshot] = useState(draftSnapshot)
+  const unchanged = editing && draftSnapshot === openedSnapshot
 
   useEffect(() => {
     const element = dialog.current
@@ -206,13 +216,7 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, pe
       </div>
       <form onSubmit={(event) => {
         event.preventDefault()
-        if (busy || pending) return
-        const chosen: Pieces = {}
-        for (const kind of pieceKinds) {
-          const [name = '', color = ''] = pieces[kind] ?? []
-          if (name.trim() && !hiddenKinds.includes(kind)) chosen[kind] = [name.trim(), color]
-        }
-        const draft = { title: title.trim(), style, pieces: chosen, photo, catalogPhoto }
+        if (busy || pending || unchanged) return
         const validation = validateOutfitDraft(draft)
         if (!validation.ok) {
           setDraftError(validation)
@@ -330,7 +334,7 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, pe
         </div>
         {photoMessage && <p id={errorId('photo')} className="outfit-error" role="alert">{photoMessage}</p>}
         {saveError && <p className="outfit-error" role="alert">{saveError}</p>}
-        <button type="submit" className="outfit-primary" disabled={busy || pending}>{pending ? '저장 중…' : editing ? '수정하기' : '코디 추가'}</button>
+        <button type="submit" className="outfit-primary" disabled={busy || pending || unchanged}>{pending ? '저장 중…' : editing ? '수정하기' : '코디 추가'}</button>
       </form>
       {cropSource && <OutfitPhotoCropper image={cropSource} onApply={applyCrop} onCancel={cancelCrop} />}
       {colorFor && (
