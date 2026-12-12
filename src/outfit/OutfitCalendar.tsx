@@ -142,7 +142,9 @@ export default function OutfitCalendar({ id, records, onOpen }: {
   const anchor = view === 'week' ? focus : month
   const start = shiftDays(anchor, -anchor.getUTCDay())
   const end = shiftDays(start, 6)
-  const count = view === 'week' ? 7 : monthCellCount(month)
+  // 월별 달력은 늘 6주(42칸)를 그린다. 달마다 5줄·6줄로 높이가 바뀌면, 화면 아래쪽에서 이전·다음을 누를 때
+  // 페이지 길이가 줄어 화면이 위로 밀려 보였다(휴대폰). 다음 달 날짜는 지난달 날짜처럼 흐리게 보인다.
+  const count = view === 'week' ? 7 : 42
   const days = Array.from({ length: count }, (_, i) => shiftDays(start, i))
   const unit = view === 'week' ? '주' : '월'
   const periodKey = dateKey(start)

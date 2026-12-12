@@ -1233,6 +1233,8 @@ export function mountNews(root) {
 
   async function loadPublisher(source) {
     const version = ++pressRequest;
+    // 불러오는 동안 목록이 잠깐 짧아지면 페이지 길이가 줄어 화면이 위로 밀린다. 이전 높이를 잠시 유지한다.
+    pressPanel.style.minHeight = pressPanel.offsetHeight + 'px';
     pressPanel.replaceChildren();
     showSkeleton(pressPanel, 6, source.name + ' 기사를 불러오는 중입니다.');
     pressPanel.setAttribute('aria-busy', 'true');
@@ -1244,7 +1246,10 @@ export function mountNews(root) {
     } catch {
       data = { state: 'unavailable' };
     }
-    if (!signal.aborted && version === pressRequest) renderPublisher(source, data);
+    if (!signal.aborted && version === pressRequest) {
+      renderPublisher(source, data);
+      pressPanel.style.minHeight = '';
+    }
   }
 
   function selectPressTab(option) {
@@ -1277,6 +1282,8 @@ export function mountNews(root) {
 
   async function loadCategoryNews(category) {
     const version = ++categoryRequest;
+    // 언론사별 뉴스와 같은 이유로, 불러오는 동안 이전 높이를 잠시 유지한다.
+    categoryPanel.style.minHeight = categoryPanel.offsetHeight + 'px';
     categoryPanel.replaceChildren();
     showSkeleton(categoryPanel, 8, '분야별 기사를 불러오는 중입니다.');
     categoryPanel.setAttribute('aria-busy', 'true');
@@ -1288,7 +1295,10 @@ export function mountNews(root) {
     } catch {
       data = { state: 'unavailable' };
     }
-    if (!signal.aborted && version === categoryRequest) renderCategoryNews(data);
+    if (!signal.aborted && version === categoryRequest) {
+      renderCategoryNews(data);
+      categoryPanel.style.minHeight = '';
+    }
   }
 
   Object.entries(newsCategories).forEach(([category, label]) => {
