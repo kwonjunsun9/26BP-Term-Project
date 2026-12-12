@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { Plus, X } from 'lucide-react'
 import OutfitColorPicker from './OutfitColorPicker'
+import OutfitPhotoCropper from './OutfitPhotoCropper'
 import { colorChipStyle } from './outfitColors'
 import { customPieceValue, isListedPiece, pieceOptionGroups } from './outfitPieceOptions'
 import { outfitStyles, pieceKinds, pieceLabels } from './recommendation'
@@ -10,6 +11,7 @@ import { findCatalogPhoto, matchingCatalogPhoto } from './outfitStore'
 import type { PersonalOutfit } from './outfitStore'
 import { outfitTitleLimit, photoLimit, validateOutfitDraft } from './outfitValidation'
 import type { OutfitValidationError } from './outfitValidation'
+import type { CropRect } from './photoCrop'
 
 export type OutfitDraft = Omit<PersonalOutfit, 'id' | 'recommendationId'>
 
@@ -34,34 +36,30 @@ const photoQualities = [.86, .72, .6]
 
 class PhotoTooLargeError extends Error {}
 
-async function preparePhoto(file: File) {
-  const image = await createImageBitmap(file)
-  try {
-    const canvas = document.createElement('canvas')
-    const context = canvas.getContext('2d')
-    if (!context) throw new Error('Photo preview unavailable')
-    // Safari는 WebP로 저장하지 못하고 PNG를 돌려주므로(용량이 커져 저장 한도를 넘음) JPEG로 대신 압축한다.
-    const type = canvas.toDataURL('image/webp').startsWith('data:image/webp') ? 'image/webp' : 'image/jpeg'
-    // 저장 한도(Firestore 규칙과 같은 photoLimit)에 들어올 때까지 크기와 화질을 조금씩 낮춘다.
-    for (const maxSide of photoSides) {
-      const ratio = Math.min(1, maxSide / Math.max(image.width, image.height))
-      canvas.width = Math.max(1, Math.round(image.width * ratio))
-      canvas.height = Math.max(1, Math.round(image.height * ratio))
-      if (type === 'image/jpeg') {
-        // JPEG는 투명한 부분을 검게 칠하므로 흰 바탕을 먼저 깐다.
-        context.fillStyle = '#fff'
-        context.fillRect(0, 0, canvas.width, canvas.height)
-      }
-      context.drawImage(image, 0, 0, canvas.width, canvas.height)
-      for (const quality of photoQualities) {
-        const photo = canvas.toDataURL(type, quality)
-        if (photo.length <= photoLimit) return photo
-      }
+/** 고른 정사각형 영역만 잘라 저장할 크기로 압축한다. */
+function preparePhoto(image: ImageBitmap, crop: CropRect) {
+  const canvas = document.createElement('canvas')
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('Photo preview unavailable')
+  // Safari는 WebP로 저장하지 못하고 PNG를 돌려주므로(용량이 커져 저장 한도를 넘음) JPEG로 대신 압축한다.
+  const type = canvas.toDataURL('image/webp').startsWith('data:image/webp') ? 'image/webp' : 'image/jpeg'
+  // 저장 한도(Firestore 규칙과 같은 photoLimit)에 들어올 때까지 크기와 화질을 조금씩 낮춘다.
+  for (const maxSide of photoSides) {
+    const side = Math.max(1, Math.round(Math.min(maxSide, crop.size)))
+    canvas.width = side
+    canvas.height = side
+    if (type === 'image/jpeg') {
+      // JPEG는 투명한 부분을 검게 칠하므로 흰 바탕을 먼저 깐다.
+      context.fillStyle = '#fff'
+      context.fillRect(0, 0, side, side)
     }
-    throw new PhotoTooLargeError()
-  } finally {
-    image.close()
+    context.drawImage(image, crop.x, crop.y, crop.size, crop.size, 0, 0, side, side)
+    for (const quality of photoQualities) {
+      const photo = canvas.toDataURL(type, quality)
+      if (photo.length <= photoLimit) return photo
+    }
   }
+  throw new PhotoTooLargeError()
 }
 
 export default function OutfitEditor({ initial, catalogPhotoPreview, editing, pending, saveError, notices, colors, addColor, removeColor, save, onClose }: EditorProps) {
@@ -83,6 +81,8 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, pe
   })
   const [busy, setBusy] = useState(false)
   const [photoError, setPhotoError] = useState('')
+  const [cropSource, setCropSource] = useState<ImageBitmap | null>(null)
+  const openCropSource = useRef<ImageBitmap | null>(null)
   const [draftError, setDraftError] = useState<OutfitValidationError>()
   const [colorFor, setColorFor] = useState<PieceKind | null>(null)
   const catalogEntry = findCatalogPhoto(catalogPhoto)
@@ -99,7 +99,10 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, pe
       if (document.documentElement.dataset.input === 'keyboard') styleSelect.current?.focus()
       else element.focus({ preventScroll: true })
     }
-    return () => { photoRequest.current += 1 }
+    return () => {
+      photoRequest.current += 1
+      openCropSource.current?.close()
+    }
   }, [])
 
   function clearDraftError(field: OutfitValidationError['field']) {
@@ -147,20 +150,47 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, pe
     }
     setBusy(true)
     try {
-      const next = await preparePhoto(file)
-      if (request === photoRequest.current) {
-        setPhoto(next)
-        setCatalogPhoto(undefined)
+      // 휴대폰 사진의 회전 정보(EXIF)를 반영해 화면에 보이는 방향 그대로 읽는다.
+      const image = await createImageBitmap(file, { imageOrientation: 'from-image' })
+      if (request !== photoRequest.current) {
+        image.close()
+        return
       }
-    } catch (error) {
+      openCropSource.current = image
+      setCropSource(image)
+    } catch {
       if (request === photoRequest.current) {
-        setPhotoError(error instanceof PhotoTooLargeError
-          ? '사진을 저장할 수 있는 크기로 줄이지 못했어요. 다른 사진을 골라 주세요.'
-          : '사진을 읽을 수 없어요. 다시 선택해 주세요.')
+        setPhotoError('사진을 읽을 수 없어요. 다시 선택해 주세요.')
+        setBusy(false)
       }
-    } finally {
-      if (request === photoRequest.current) setBusy(false)
     }
+  }
+
+  function closeCropSource() {
+    openCropSource.current?.close()
+    openCropSource.current = null
+    setCropSource(null)
+    setBusy(false)
+  }
+
+  function applyCrop(crop: CropRect) {
+    if (!cropSource) return
+    try {
+      setPhoto(preparePhoto(cropSource, crop))
+      setCatalogPhoto(undefined)
+    } catch (error) {
+      setPhotoError(error instanceof PhotoTooLargeError
+        ? '사진을 저장할 수 있는 크기로 줄이지 못했어요. 다른 사진을 골라 주세요.'
+        : '사진을 읽을 수 없어요. 다시 선택해 주세요.')
+    } finally {
+      closeCropSource()
+      photoButton.current?.focus({ preventScroll: true })
+    }
+  }
+
+  function cancelCrop() {
+    closeCropSource()
+    photoButton.current?.focus({ preventScroll: true })
   }
 
   return (
@@ -302,6 +332,7 @@ export default function OutfitEditor({ initial, catalogPhotoPreview, editing, pe
         {saveError && <p className="outfit-error" role="alert">{saveError}</p>}
         <button type="submit" className="outfit-primary" disabled={busy || pending}>{pending ? '저장 중…' : editing ? '수정하기' : '코디 추가'}</button>
       </form>
+      {cropSource && <OutfitPhotoCropper image={cropSource} onApply={applyCrop} onCancel={cancelCrop} />}
       {colorFor && (
         <OutfitColorPicker
           label={pieceLabels[colorFor]}

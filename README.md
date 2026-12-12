@@ -30,6 +30,7 @@ PC에서는 상단 메뉴로, 휴대폰에서는 상단 ☰ 메뉴로 화면을 
 
 - 체감온도와 비·바람·미세먼지에 맞춰 추천 코디와 외출 팁을 보여 줍니다.
 - 로그인하면 추천 코디를 고쳐 내 코디로 저장하고, 즐겨찾기와 날짜별 옷차림 기록을 남길 수 있습니다.
+- 코디 사진을 올리면 카드에 보일 정사각형 부분을 끌어서 옮기고 확대해 고를 수 있습니다.
 - 코디를 수정하거나 기록을 삭제하면 상단 알림에서 3초 동안 **실행 취소**를 누를 수 있습니다.
 - 로그인하지 않아도 날씨, 추천 코디, 뉴스, 빈 달력을 볼 수 있습니다. 저장이 필요한 버튼을 누르면 로그인 안내가 나옵니다.
 
@@ -119,6 +120,7 @@ npx --yes firebase-tools@15.38.1 emulators:exec --project demo-won --only auth,f
 | `news-publishers`, `news-publisher-names` | 언론사 피드, HOT 이슈 묶기, 언론사 이름 |
 | `outfit-recommendation`, `outfit-piece-options` | 기온별 추천과 비·바람·미세먼지 팁, 의상 선택지 |
 | `outfit-validation`, `outfit-device-settings` | 코디 입력 검사, 기기 설정 저장 |
+| `photo-crop` | 사진 자르기 영역 계산(위치 이동, 확대, 사진 밖으로 나가지 않기) |
 | `outfit-edit-command`, `outfit-record-command` | 수정·삭제의 실행 취소 |
 | `account-connection-state`, `account-outfit-connection` | 계정 연결 상태 전환과 진단 |
 | `outfit-firestore.emulator` | Firestore 규칙(본인만 접근), 다른 화면의 변경 반영, 삭제 복원 |

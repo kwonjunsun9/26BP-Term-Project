@@ -1260,3 +1260,32 @@
   .outfit-palette-grid > .outfit-palette-choice { letter-spacing: -.02em; white-space: nowrap; }
   .outfit-color-dot, .outfit-palette-plus { width: min(100%, 1.95rem); height: 1.95rem; }
 }
+
+/* 사진 자르기: 카드와 같은 정사각형 칸에 사진을 끌어 놓고 확대해 보일 부분을 고른다. */
+.outfit-dialog.outfit-crop-dialog { width: min(24rem, calc(100% - 1.5rem)); }
+.outfit-crop-hint { margin: -.35rem 0 .8rem; color: #5b6b86; font-size: .82rem; word-break: keep-all; }
+.outfit-crop-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: .75rem;
+  background: var(--point-soft);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.outfit-crop-frame:active { cursor: grabbing; }
+.outfit-crop-frame:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.outfit-crop-frame canvas { position: absolute; max-width: none; pointer-events: none; }
+.outfit-crop-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px #00000014;
+  pointer-events: none;
+}
+.outfit-crop-zoom { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .75rem; margin-top: .9rem; font-size: .86rem; font-weight: 650; }
+.outfit-crop-zoom input { width: 100%; accent-color: var(--accent); }
+.outfit-crop-dialog .outfit-confirm-actions { margin-top: 1rem; }
