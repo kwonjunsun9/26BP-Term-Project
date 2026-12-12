@@ -48,6 +48,8 @@
 .outfit-calendar-range { color: var(--muted); font-size: .87rem; font-weight: 650; white-space: nowrap; }
 
 .outfit-calendar-month {
+  /* 좌우로 미는 손가락 동작은 달 넘기기에 쓰고, 위아래 스크롤과 확대는 그대로 둔다. */
+  touch-action: pan-y pinch-zoom;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   border-block-start: 1px solid var(--border);

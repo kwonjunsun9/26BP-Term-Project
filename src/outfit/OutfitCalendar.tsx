@@ -149,6 +149,33 @@ export default function OutfitCalendar({ id, records, onOpen }: {
   const unit = view === 'week' ? '주' : '월'
   const periodKey = dateKey(start)
 
+  // 이전·다음(버튼·스와이프)으로 넘길 때 누른 곳의 화면 위치를 기억해 두었다가, 넘긴 뒤 같은 자리에 오도록 되돌린다.
+  // (휴대폰 Safari에서 달을 넘기면 화면이 위로 밀리는 일이 있었다.)
+  const keepPosition = useRef<{ element: HTMLElement; top: number }>(undefined)
+  const swipeStart = useRef<{ x: number; y: number }>(undefined)
+
+  useLayoutEffect(() => {
+    const kept = keepPosition.current
+    if (!kept) return
+    keepPosition.current = undefined
+    function restore() {
+      const shift = kept!.element.getBoundingClientRect().top - kept!.top
+      if (Math.abs(shift) >= 1) window.scrollBy(0, shift)
+    }
+    restore()
+    const frame = requestAnimationFrame(restore)
+    const timer = window.setTimeout(restore, 350)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.clearTimeout(timer)
+    }
+  }, [periodKey])
+
+  function move(direction: 1 | -1, keep?: HTMLElement | null) {
+    if (keep) keepPosition.current = { element: keep, top: keep.getBoundingClientRect().top }
+    setFocus(view === 'week' ? shiftDays(focus, 7 * direction) : firstOfMonth(focus, direction))
+  }
+
   /** 보이는 달(주)이 바뀌면, 앞으로 가는지 뒤로 가는지에 맞춰 넘기는 효과를 줍니다. */
   function setFocus(next: Date) {
     const nextAnchor = view === 'week' ? next : firstOfMonth(next)
@@ -238,9 +265,9 @@ export default function OutfitCalendar({ id, records, onOpen }: {
           </div>
           {view === 'week' && <p className="outfit-calendar-range">{monthNumber(start)}월 {dayNumber(start)}일 – {monthNumber(start) !== monthNumber(end) && `${monthNumber(end)}월 `}{dayNumber(end)}일</p>}
           <div className="outfit-calendar-nav" role="group" aria-label="달력 기간 이동">
-            <button type="button" aria-label={`이전 ${unit}`} onClick={() => setFocus(view === 'week' ? shiftDays(focus, -7) : firstOfMonth(focus, -1))}><ChevronLeft size={17} aria-hidden="true" /></button>
+            <button type="button" aria-label={`이전 ${unit}`} onClick={(event) => move(-1, event.currentTarget)}><ChevronLeft size={17} aria-hidden="true" /></button>
             <button type="button" className="outfit-calendar-today" title="오늘 날짜로 이동" onClick={goToToday}>오늘</button>
-            <button type="button" aria-label={`다음 ${unit}`} onClick={() => setFocus(view === 'week' ? shiftDays(focus, 7) : firstOfMonth(focus, 1))}><ChevronRight size={17} aria-hidden="true" /></button>
+            <button type="button" aria-label={`다음 ${unit}`} onClick={(event) => move(1, event.currentTarget)}><ChevronRight size={17} aria-hidden="true" /></button>
           </div>
         </div>
         <div popover="auto" id={jumpId} ref={jump} className="outfit-date-popover" role="dialog" aria-label="이동할 날짜 선택"
@@ -271,7 +298,23 @@ export default function OutfitCalendar({ id, records, onOpen }: {
           </div>
         </div>
         {view === 'month' ? (
-          <div key={periodKey} className="outfit-calendar-month" style={{ '--outfit-calendar-rows': count / 7 } as CSSProperties} data-outfit-scroll data-slide={slide}>
+          <div key={periodKey} className="outfit-calendar-month" style={{ '--outfit-calendar-rows': count / 7 } as CSSProperties} data-outfit-scroll data-slide={slide}
+            // 휴대폰: 달력을 왼쪽으로 밀면 다음 달, 오른쪽으로 밀면 이전 달로 넘긴다(세로 스크롤은 그대로).
+            onTouchStart={(event) => {
+              const touch = event.touches[0]
+              swipeStart.current = event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : undefined
+            }}
+            onTouchEnd={(event) => {
+              const start = swipeStart.current
+              swipeStart.current = undefined
+              if (!start) return
+              const touch = event.changedTouches[0]
+              const dx = touch.clientX - start.x
+              const dy = touch.clientY - start.y
+              if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return
+              move(dx < 0 ? 1 : -1, panel.current)
+            }}
+            onTouchCancel={() => { swipeStart.current = undefined }}>
             {weekdays.map(day => <div className="outfit-calendar-weekday" key={day}>{day}</div>)}
             {days.map(renderDay)}
           </div>
