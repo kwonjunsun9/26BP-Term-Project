@@ -45,7 +45,6 @@ function readSelectedRegion(): WeatherRegion {
 
 export default function App() {
   const [user, setUser] = useState<User | null | undefined>(auth ? undefined : null)
-  const [pendingOutfitUid, setPendingOutfitUid] = useState<string>()
   const [page, setPage] = useState<Page>(readRoute)
   const [selectedRegion, setSelectedRegion] = useState(readSelectedRegion)
   const [location, setLocation] = useState<(WeatherPosition & { district: string }) | null>(null)
@@ -316,8 +315,6 @@ export default function App() {
                 headingMeta={outfitHeadingMeta}
                 key={user ? `account:${user.uid}` : 'guest'}
                 uid={user?.uid}
-                resumeAfterLogin={Boolean(user && user.uid === pendingOutfitUid)}
-                onOutfitLogin={setPendingOutfitUid}
                 position={weatherPosition}
                 fallbackAttempt={fallbackAttempt}
               />
