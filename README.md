@@ -7,6 +7,17 @@
 - 배포 주소: http://s.jedutools.io:44081
 - 테스트 계정: LMS 제출물에서 확인할 수 있습니다.
 
+## 주요 기능 확인 순서
+
+1. [JCloud에서 WOW 열기](http://s.jedutools.io:44081) → **Weather**에서 지역을 선택하고 시간별 예보를 확인합니다.
+2. **Outfit**에서 로그인하지 않은 채 추천 코디의 즐겨찾기를 누르면 로그인 안내가 표시됩니다. Google 계정으로 로그인합니다.
+3. 내 코디를 추가하고 수정한 뒤 오늘 날짜에 기록합니다. 같은 날짜에 다시 기록하면 기존 기록이 유지됩니다.
+4. 새로고침한 뒤 로그아웃하고 다시 로그인합니다. 내 코디와 달력 기록이 남아 있는지 확인합니다.
+5. 달력에서 기록을 삭제하고 3초 안에 **실행 취소**를 눌러 복원합니다.
+6. **News**에서 인기 검색어를 선택하고 관련 기사와 검색 관심도를 확인합니다.
+
+[전체 검증 화면](docs/evidence) · [데이터 유지](docs/evidence/데이터%20유지.png) · [중복 기록 방지](docs/evidence/서비스%20규칙.png) · [Firestore 권한 검사](docs/evidence/Firestore%20권한점검.png)
+
 ## 화면 구성
 
 | 화면 | 내용 |
@@ -59,7 +70,16 @@ PC에서는 상단 메뉴로, 휴대폰에서는 상단 ☰ 메뉴로 화면을 
 
 ## 실행 방법
 
-### 1. 환경변수
+GitHub Actions와 같은 Node.js 24 환경에서 저장소 루트의 명령을 실행합니다.
+
+### 1. Firebase 프로젝트 설정
+
+1. Firebase 콘솔에서 프로젝트에 웹 앱을 등록합니다. 웹 앱 설정의 `apiKey`, `authDomain`, `projectId`, `appId`를 아래 환경변수에 사용합니다.
+2. **Authentication → Sign-in method**에서 Google 로그인을 활성화합니다.
+3. **Authentication → Settings → Authorized domains**에서 `localhost`와 배포 호스트(예: `s.jedutools.io`)를 확인하고 빠진 항목을 추가합니다.
+4. **Firestore Database**에서 기본 데이터베이스를 생성합니다.
+
+### 2. 환경변수
 
 `.env.example`을 복사해 `.env.local`을 만들고 값을 채웁니다. 실제 키는 저장소에 올리지 않습니다.
 
@@ -73,24 +93,12 @@ PC에서는 상단 메뉴로, 휴대폰에서는 상단 ☰ 메뉴로 화면을 
 
 Google 뉴스 RSS와 Google 트렌드는 인증키가 필요 없습니다.
 
-### 2. 개발 서버
+### 3. Firestore 규칙 적용
+
+Firebase CLI에서 로그인한 뒤 `YOUR_PROJECT_ID`를 앞에서 설정한 프로젝트 ID로 바꿔 [저장소의 규칙](firestore.rules)을 적용합니다.
 
 ```sh
-npm ci
-npm run dev
-```
-
-### 3. 운영 배포 (JCloud)
-
-```sh
-cd ~/26BP-Term-Project && git pull && npm ci && npm run build && pm2 restart wow
-```
-
-`npm run build`를 실행하는 환경에 `VITE_FIREBASE_*` 변수가 있어야 로그인이 동작합니다. Firebase 콘솔의 **Authentication → Settings → Authorized domains**에 배포 주소를 추가합니다.
-
-### 4. Firestore 규칙 적용
-
-```sh
+npx firebase-tools login
 npx firebase-tools deploy --only firestore:rules --project YOUR_PROJECT_ID
 ```
 
@@ -99,7 +107,26 @@ npx firebase-tools deploy --only firestore:rules --project YOUR_PROJECT_ID
 | `users/{uid}/outfits/{outfitId}` | 코디 이름, 스타일, 의상과 색상, 사진, 즐겨찾기 | 로그인한 본인만 |
 | `users/{uid}/records/{YYYY-MM-DD}` | 날짜별 코디 기록 | 로그인한 본인만 |
 
+회원탈퇴를 시작하면 `accountDeletions/{uid}`에 시작 시각과 만료 시각을 저장합니다. 최근 5분 안에 인증한 본인만 이 문서를 생성·갱신할 수 있으며, 클라이언트의 읽기와 삭제는 허용하지 않습니다. 만료 전에는 다른 탭에서도 코디와 기록을 새로 저장하거나 수정할 수 없습니다.
+
 규칙은 저장되는 값의 종류와 길이도 검사합니다(코디 이름 8자, 의상 이름 20자, 사진 700,000자 등).
+
+### 4. 개발 서버
+
+```sh
+npm ci
+npm run dev
+```
+
+### 5. 운영 배포 (JCloud)
+
+```sh
+npm ci
+npm run build
+node --env-file=.env.local server/index.mjs
+```
+
+`npm run build`를 실행하는 환경에 `VITE_FIREBASE_*` 변수가 있어야 로그인이 동작합니다. 위 명령은 서버를 직접 실행합니다. JCloud에서 이미 PM2로 `wow`를 관리 중이라면 빌드 후 `pm2 restart wow`로 재시작합니다.
 
 ## 테스트
 
@@ -130,12 +157,12 @@ npx --yes firebase-tools@15.38.1 emulators:exec --project demo-won --only auth,f
 | 패턴 | 적용 위치 |
 | --- | --- |
 | Adapter | `server/kmaWeatherAdapter.mjs` — 기상청 응답을 앱의 날씨 형식으로 변환 |
-| Proxy | `server/weatherProxy.mjs`, `server/requestCache.mjs` — 외부 API 응답과 진행 중 요청을 재사용 |
+| Proxy | `server/newsMiddleware.mjs`의 `protectedProvider`, `server/news/lookupProtection.mjs`의 `protectLookup` — 뉴스와 검색 관심도 요청을 캐시하고 호출 횟수를 제한 |
 | State | `src/outfit/accountConnectionState.ts` — 계정 연결 상태(연결 중·지연·준비됨·실패)별 전환 |
 | Strategy | `server/news/providers.mjs` — 네이버·Google 뉴스 제공자가 같은 `search` 방식을 사용 |
 | Composite | `server/news/providers.mjs`의 `createCompositeProvider` — 두 제공자를 한 번에 호출하고 결과를 출처별로 반환 |
 | Decorator | `src/outfit/recommendation.ts`의 `withRainTip`·`withWindTip`·`withDustTip` — 기본 추천에 외출 팁을 덧붙임 |
-| Facade | `src/outfit/recommendation.ts`의 `getOutfitRecommendation` — 사진 선택과 팁 적용을 한 번의 호출로 제공 |
+| Facade | `src/outfit/useOutfitStorage.ts`의 `useOutfitStorage` — 화면에서 하나의 훅으로 Firestore 구독·저장, 연결 상태, 기기 설정을 관리 |
 | Observer | `src/outfit/outfitFirestore.ts`의 `observeAccountOutfits` — Firestore 변경을 구독해 화면에 반영 |
 | Command | `src/outfit/outfitRecordCommand.ts`의 `deleteRecordCommand` — 삭제와 되돌리기를 함께 보관해 실행 취소에 사용 |
 
